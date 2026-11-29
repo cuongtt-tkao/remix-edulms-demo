@@ -36,6 +36,7 @@ import {
   BookOpenCheck,
   Layers,
   MapPinned,
+  ChevronDown,
 } from 'lucide-react';
 import {
   Company,
@@ -317,6 +318,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     return isAdmin ? 'SCORING' : 'MEMBERS';
   });
+  const [expandedMobileCardId, setExpandedMobileCardId] = useState<string | null>(null);
 
   const pendingApprovalCount = React.useMemo(
     () =>
@@ -1059,7 +1061,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   return (
-    <section id="admin-section" className="scroll-mt-20 my-10">
+    <section id="admin-section" className="scroll-mt-20 my-2 sm:my-8">
       {/* Hidden file inputs */}
       <input
         type="file"
@@ -1076,7 +1078,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         className="hidden"
       />
 
-      <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-2.5 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800">
         
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 sm:pb-3.5 border-b border-slate-100 dark:border-slate-800 gap-2">
@@ -1580,129 +1582,264 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-100 dark:border-slate-800 rounded-2xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 uppercase font-bold border-b border-slate-100 dark:border-slate-700">
-                    <tr>
-                      <th className="py-3 px-4">Mã / Tên Cụm</th>
-                      <th className="py-3 px-4">Danh sách Sion trực thuộc</th>
-                      <th className="py-3 px-4 text-center">Khu vực</th>
-                      <th className="py-3 px-4 text-center">Thành viên</th>
-                      <th className="py-3 px-4 text-center">QL Cụm gán</th>
-                      {isAdmin && <th className="py-3 px-4 text-right">Thao tác</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {clustersList.map((cl) => {
-                      const resolvedSions = resolveClusterCompanyCodes(cl, clustersList, companies);
-                      const resolvedNorms = new Set(resolvedSions.map(normalizeOrgCode));
-                      const clAreasCount = scopedAreas.filter((a) =>
-                        resolvedNorms.has(normalizeOrgCode(a.companyCode))
-                      ).length;
-                      const clMembersCount = scopedMembers.filter((m) =>
-                        resolvedNorms.has(normalizeOrgCode(m.companyCode))
-                      ).length;
-                      const linkedManagers = (usersList || []).filter(
-                        (u) =>
-                          u.role === 'MANAGER' &&
-                          (u.managedClusterIds || []).some(
-                            (id) => id === cl.id || normalizeOrgCode(id) === normalizeOrgCode(cl.code)
-                          )
-                      );
+              <>
+                {/* Mobile Clusters Cards (< md) — 1-line summary + tap to expand */}
+                <div className="md:hidden space-y-1.5">
+                  {clustersList.map((cl) => {
+                    const resolvedSions = resolveClusterCompanyCodes(cl, clustersList, companies);
+                    const resolvedNorms = new Set(resolvedSions.map(normalizeOrgCode));
+                    const clAreasCount = scopedAreas.filter((a) =>
+                      resolvedNorms.has(normalizeOrgCode(a.companyCode))
+                    ).length;
+                    const clMembersCount = scopedMembers.filter((m) =>
+                      resolvedNorms.has(normalizeOrgCode(m.companyCode))
+                    ).length;
+                    const linkedManagers = (usersList || []).filter(
+                      (u) =>
+                        u.role === 'MANAGER' &&
+                        (u.managedClusterIds || []).some(
+                          (id) => id === cl.id || normalizeOrgCode(id) === normalizeOrgCode(cl.code)
+                        )
+                    );
+                    const isExpanded = expandedMobileCardId === `cl-${cl.id}`;
 
-                      return (
-                        <tr key={cl.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-black text-amber-700 dark:text-amber-300 text-sm">
-                                {cl.name || cl.code}
+                    return (
+                      <div
+                        key={cl.id}
+                        className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 overflow-hidden"
+                      >
+                        <div className="flex items-center justify-between gap-1.5 px-2.5 py-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedMobileCardId(isExpanded ? null : `cl-${cl.id}`)
+                            }
+                            className="min-w-0 flex-1 flex items-center gap-1.5 text-left cursor-pointer"
+                          >
+                            <span className="font-black text-amber-700 dark:text-amber-300 text-xs truncate">
+                              {cl.name || cl.code}
+                            </span>
+                            {cl.isCatchAll && (
+                              <span className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-[9px] font-extrabold shrink-0">
+                                Auto
                               </span>
-                              {cl.code !== cl.name && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
-                                  {cl.code}
-                                </span>
-                              )}
-                              {cl.isCatchAll && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold">
-                                  Tự động · Còn lại
-                                </span>
-                              )}
-                            </div>
-                            {cl.description && (
-                              <div className="text-[11px] text-slate-400 mt-0.5">{cl.description}</div>
                             )}
-                          </td>
-                          <td className="py-3 px-4">
-                            {resolvedSions.length === 0 ? (
-                              <span className="text-[11px] text-slate-400 italic">Chưa có Sion</span>
-                            ) : (
-                              <div className="flex flex-wrap gap-1">
-                                {resolvedSions.map((code) => (
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold shrink-0">
+                              · {resolvedSions.length} Sion · {clMembersCount} TV
+                            </span>
+                          </button>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <span
+                              className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                                linkedManagers.length > 0
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-slate-200/80 text-slate-500'
+                              }`}
+                            >
+                              {linkedManagers.length} QL
+                            </span>
+                            {isAdmin && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditClusterForm(cl)}
+                                  className="p-1 text-slate-400 hover:text-blue-700 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                                  title="Chỉnh sửa Cụm Sion"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmDeleteTarget({
+                                      title: `Xóa Cụm Sion "${cl.name}"? Các Sion bên trong vẫn giữ nguyên trong hệ thống.`,
+                                      onConfirm: () => {
+                                        const next = clustersList.filter((x) => x.id !== cl.id);
+                                        void saveClustersList(
+                                          next,
+                                          `Đã xóa Cụm Sion "${cl.name}".`
+                                        );
+                                      },
+                                    })
+                                  }
+                                  className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                                  title="Xóa Cụm Sion"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedMobileCardId(isExpanded ? null : `cl-${cl.id}`)
+                              }
+                              className="p-1 text-slate-400 cursor-pointer"
+                              aria-label="Chi tiết Cụm Sion"
+                            >
+                              <ChevronDown
+                                className={`w-3.5 h-3.5 transition-transform ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="px-2.5 pb-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-800 space-y-1.5">
+                            {cl.description && (
+                              <div className="text-[11px] text-slate-500">{cl.description}</div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="text-[10px] font-bold text-slate-500 mr-0.5">
+                                {clAreasCount} KV · Sion:
+                              </span>
+                              {resolvedSions.length > 0 ? (
+                                resolvedSions.map((code) => (
                                   <span
                                     key={code}
-                                    className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 border border-blue-200/70 dark:border-blue-800/60 font-bold text-[11px]"
+                                    className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 border border-blue-200/70 dark:border-blue-800/60 font-bold text-[10px]"
                                   >
                                     {code}
                                   </span>
-                                ))}
+                                ))
+                              ) : (
+                                <span className="text-[10px] text-slate-400 italic">Chưa có Sion</span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Clusters Table (md+) */}
+                <div className="hidden md:block overflow-x-auto border border-slate-100 dark:border-slate-800 rounded-2xl">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 uppercase font-bold border-b border-slate-100 dark:border-slate-700">
+                      <tr>
+                        <th className="py-3 px-4">Mã / Tên Cụm</th>
+                        <th className="py-3 px-4">Danh sách Sion trực thuộc</th>
+                        <th className="py-3 px-4 text-center">Khu vực</th>
+                        <th className="py-3 px-4 text-center">Thành viên</th>
+                        <th className="py-3 px-4 text-center">QL Cụm gán</th>
+                        {isAdmin && <th className="py-3 px-4 text-right">Thao tác</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {clustersList.map((cl) => {
+                        const resolvedSions = resolveClusterCompanyCodes(cl, clustersList, companies);
+                        const resolvedNorms = new Set(resolvedSions.map(normalizeOrgCode));
+                        const clAreasCount = scopedAreas.filter((a) =>
+                          resolvedNorms.has(normalizeOrgCode(a.companyCode))
+                        ).length;
+                        const clMembersCount = scopedMembers.filter((m) =>
+                          resolvedNorms.has(normalizeOrgCode(m.companyCode))
+                        ).length;
+                        const linkedManagers = (usersList || []).filter(
+                          (u) =>
+                            u.role === 'MANAGER' &&
+                            (u.managedClusterIds || []).some(
+                              (id) => id === cl.id || normalizeOrgCode(id) === normalizeOrgCode(cl.code)
+                            )
+                        );
+
+                        return (
+                          <tr key={cl.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-black text-amber-700 dark:text-amber-300 text-sm">
+                                  {cl.name || cl.code}
+                                </span>
+                                {cl.code !== cl.name && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
+                                    {cl.code}
+                                  </span>
+                                )}
+                                {cl.isCatchAll && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold">
+                                    Tự động · Còn lại
+                                  </span>
+                                )}
                               </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-center font-semibold text-slate-600 dark:text-slate-300">
-                            {clAreasCount} KV
-                          </td>
-                          <td className="py-3 px-4 text-center font-semibold text-slate-600 dark:text-slate-300">
-                            {clMembersCount} người
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                                linkedManagers.length > 0
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-slate-100 text-slate-500'
-                              }`}
-                              title={linkedManagers.map((m) => m.fullName).join(', ')}
-                            >
-                              {linkedManagers.length} QL Cụm · Auto-sync
-                            </span>
-                          </td>
-                          {isAdmin && (
-                            <td className="py-3 px-4 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => openEditClusterForm(cl)}
-                                className="p-1.5 text-slate-400 hover:text-blue-700 rounded-lg hover:bg-blue-50 mr-1 transition cursor-pointer"
-                                title="Chỉnh sửa Cụm Sion"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setConfirmDeleteTarget({
-                                    title: `Xóa Cụm Sion "${cl.name}"? Các Sion bên trong vẫn giữ nguyên trong hệ thống.`,
-                                    onConfirm: () => {
-                                      const next = clustersList.filter((x) => x.id !== cl.id);
-                                      void saveClustersList(
-                                        next,
-                                        `Đã xóa Cụm Sion "${cl.name}".`
-                                      );
-                                    },
-                                  })
-                                }
-                                className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
-                                title="Xóa Cụm Sion"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {cl.description && (
+                                <div className="text-[11px] text-slate-400 mt-0.5">{cl.description}</div>
+                              )}
                             </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <td className="py-3 px-4">
+                              {resolvedSions.length === 0 ? (
+                                <span className="text-[11px] text-slate-400 italic">Chưa có Sion</span>
+                              ) : (
+                                <div className="flex flex-wrap gap-1">
+                                  {resolvedSions.map((code) => (
+                                    <span
+                                      key={code}
+                                      className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 border border-blue-200/70 dark:border-blue-800/60 font-bold text-[11px]"
+                                    >
+                                      {code}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-center font-semibold text-slate-600 dark:text-slate-300">
+                              {clAreasCount} KV
+                            </td>
+                            <td className="py-3 px-4 text-center font-semibold text-slate-600 dark:text-slate-300">
+                              {clMembersCount} người
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  linkedManagers.length > 0
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                                title={linkedManagers.map((m) => m.fullName).join(', ')}
+                              >
+                                {linkedManagers.length} QL Cụm · Auto-sync
+                              </span>
+                            </td>
+                            {isAdmin && (
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditClusterForm(cl)}
+                                  className="p-1.5 text-slate-400 hover:text-blue-700 rounded-lg hover:bg-blue-50 mr-1 transition cursor-pointer"
+                                  title="Chỉnh sửa Cụm Sion"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmDeleteTarget({
+                                      title: `Xóa Cụm Sion "${cl.name}"? Các Sion bên trong vẫn giữ nguyên trong hệ thống.`,
+                                      onConfirm: () => {
+                                        const next = clustersList.filter((x) => x.id !== cl.id);
+                                        void saveClustersList(
+                                          next,
+                                          `Đã xóa Cụm Sion "${cl.name}".`
+                                        );
+                                      },
+                                    })
+                                  }
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                                  title="Xóa Cụm Sion"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -1769,8 +1906,103 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </form>
             )}
 
-            {/* Companies Table */}
-            <div className="overflow-x-auto border border-slate-100 rounded-2xl">
+            {/* Mobile Companies Cards (< md) — Single-line compact rows */}
+            <div className="md:hidden space-y-1.5">
+              {scopedCompanies.map((comp) => {
+                const compNorm = normalizeOrgCode(comp.code);
+                const compAreas = scopedAreas.filter(
+                  (a) => normalizeOrgCode(a.companyCode) === compNorm
+                );
+                const compMembers = scopedMembers.filter(
+                  (m) => normalizeOrgCode(m.companyCode) === compNorm
+                );
+                const canEditThisComp = canEditCompany(comp);
+
+                return (
+                  <div
+                    key={comp.id}
+                    className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 px-2.5 py-2 flex items-center justify-between gap-1.5"
+                  >
+                    <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          comp.active ? 'bg-emerald-500' : 'bg-slate-400'
+                        }`}
+                        title={comp.active ? 'Hoạt động' : 'Tạm dừng'}
+                      />
+                      <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 font-black text-[10px] shrink-0">
+                        {comp.code}
+                      </span>
+                      <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                        {comp.name}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                        {compAreas.length}KV·{compMembers.length}
+                      </span>
+                      {canEditThisComp && (
+                        <button
+                          onClick={() => setEditingCompany(comp)}
+                          className="p-1 text-slate-400 hover:text-blue-700 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                          title="Chỉnh sửa"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {canDeleteCompany && (
+                        <button
+                          onClick={() => {
+                            const attachedUsersCount = (usersList || []).filter(
+                              (u) =>
+                                resolveUserApprovalStatus(u) !== 'REJECTED' &&
+                                u.id !== currentUser?.id &&
+                                u.role !== 'SUPER_ADMIN' &&
+                                u.role !== 'ADMIN' &&
+                                normalizeOrgCode(u.companyCode) === compNorm
+                            ).length;
+                            const attachedMembersCount = members.filter(
+                              (m) => normalizeOrgCode(m.companyCode) === compNorm
+                            ).length;
+                            const childRegionsCount = regions.filter(
+                              (r) => normalizeOrgCode(r.companyCode) === compNorm
+                            ).length;
+                            const cascadeParts: string[] = [];
+                            if (compAreas.length > 0) cascadeParts.push(`${compAreas.length} khu vực`);
+                            if (childRegionsCount > 0) cascadeParts.push(`${childRegionsCount} địa vực`);
+                            const cascadeNote =
+                              cascadeParts.length > 0
+                                ? ` Sẽ xóa kèm ${cascadeParts.join(' và ')} trực thuộc.`
+                                : '';
+                            const hasAttached =
+                              attachedUsersCount > 0 || attachedMembersCount > 0;
+                            setDeleteAttachedMode('PENDING_REASSIGN');
+                            setConfirmDeleteTarget({
+                              title: `Xóa vĩnh viễn Sion ${comp.name} (${comp.code})?${cascadeNote}`,
+                              hasAttachedOptions: hasAttached,
+                              attachedSummary: hasAttached
+                                ? `Hiện có ${attachedUsersCount} tài khoản và ${attachedMembersCount} thành viên thuộc Sion này.`
+                                : undefined,
+                              onConfirm: async (mode) => {
+                                await onDeleteCompany(comp.id, mode);
+                              },
+                            });
+                          }}
+                          className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                          title="Xóa công ty"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Companies Table (md+) */}
+            <div className="hidden md:block overflow-x-auto border border-slate-100 rounded-2xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                   <tr>
@@ -2046,8 +2278,139 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </form>
             )}
 
-            {/* Areas Table */}
-            <div className="overflow-x-auto border border-slate-100 rounded-2xl">
+            {/* Areas Mobile Cards — Single-line compact rows */}
+            <div className="md:hidden space-y-1.5">
+              {scopedAreas
+                .filter(
+                  (area) =>
+                    areaFilterCompany === 'ALL' ||
+                    normalizeOrgCode(area.companyCode) === normalizeOrgCode(areaFilterCompany)
+                )
+                .map((area) => {
+                  const areaMembers = scopedMembers.filter(
+                    (m) =>
+                      normalizeOrgCode(m.companyCode) === normalizeOrgCode(area.companyCode) &&
+                      normalizeOrgCode(m.areaCode) === normalizeOrgCode(area.code)
+                  );
+                  const editable = canEditArea(area);
+                  const deletable = canDeleteArea(area);
+
+                  return (
+                    <div
+                      key={`mob-area-${area.id}`}
+                      className={`rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/60 px-2.5 py-2 flex items-center justify-between gap-1.5 ${
+                        area.active === false ? 'opacity-65' : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-extrabold text-[10px] shrink-0">
+                          {area.companyCode}
+                        </span>
+                        <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                          {formatAreaDisplayName(area.code, area.name)}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-400 shrink-0 tabular-nums">
+                          · {areaMembers.length} TV
+                        </span>
+                        {area.active === false && (
+                          <span className="px-1 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-extrabold shrink-0">
+                            Ngừng
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {editable &&
+                          (isAdmin ||
+                            currentUser?.role === 'MANAGER' ||
+                            currentUser?.role === 'SION_LEADER') && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextActive = area.active === false;
+                                const ok = await onUpdateArea({ ...area, active: nextActive });
+                                if (ok !== false) {
+                                  onShowNotification(
+                                    nextActive
+                                      ? `Đã kích hoạt lại khu vực ${area.code}.`
+                                      : `Đã tạm ngừng hoạt động khu vực ${area.code}.`
+                                  );
+                                }
+                              }}
+                              className="p-1 text-slate-400 hover:text-amber-600 rounded-lg hover:bg-amber-50 transition cursor-pointer"
+                              title={
+                                area.active !== false
+                                  ? 'Tạm ngừng hoạt động khu vực'
+                                  : 'Kích hoạt lại khu vực'
+                              }
+                            >
+                              {area.active !== false ? (
+                                <ToggleRight className="w-4 h-4 text-emerald-600" />
+                              ) : (
+                                <ToggleLeft className="w-4 h-4 text-slate-400" />
+                              )}
+                            </button>
+                          )}
+                        {editable && (
+                          <button
+                            onClick={() => setEditingArea(area)}
+                            className="p-1 text-slate-400 hover:text-blue-700 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                            title="Chỉnh sửa"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {deletable && (
+                          <button
+                            onClick={() => {
+                              if (!isAdmin && area.active !== false) {
+                                onShowNotification('Hãy ngừng hoạt động Khu vực trước khi xóa.');
+                                return;
+                              }
+                              const aCompNorm = normalizeOrgCode(area.companyCode);
+                              const aCodeNorm = normalizeOrgCode(cleanRawAreaCode(area.code));
+                              const attachedUsersCount = (usersList || []).filter(
+                                (u) =>
+                                  resolveUserApprovalStatus(u) !== 'REJECTED' &&
+                                  u.id !== currentUser?.id &&
+                                  u.role !== 'SUPER_ADMIN' &&
+                                  u.role !== 'ADMIN' &&
+                                  normalizeOrgCode(u.companyCode) === aCompNorm &&
+                                  normalizeOrgCode(cleanRawAreaCode(u.areaCode)) === aCodeNorm
+                              ).length;
+                              const attachedMembersCount = members.filter(
+                                (m) =>
+                                  normalizeOrgCode(m.companyCode) === aCompNorm &&
+                                  normalizeOrgCode(cleanRawAreaCode(m.areaCode)) === aCodeNorm
+                              ).length;
+                              const hasAttached =
+                                attachedUsersCount > 0 || attachedMembersCount > 0;
+                              setDeleteAttachedMode('PENDING_REASSIGN');
+                              setConfirmDeleteTarget({
+                                title: `Xóa vĩnh viễn khu vực ${area.name} (${area.companyCode})?`,
+                                hasAttachedOptions: hasAttached,
+                                attachedSummary: hasAttached
+                                  ? `Hiện có ${attachedUsersCount} tài khoản và ${attachedMembersCount} thành viên thuộc khu vực này.`
+                                  : undefined,
+                                onConfirm: async (mode) => {
+                                  await onDeleteArea(area.id, mode);
+                                },
+                              });
+                            }}
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                            title="Xóa khu vực"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Areas Table (Desktop) */}
+            <div className="hidden md:block overflow-x-auto border border-slate-100 rounded-2xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                   <tr>
@@ -2316,8 +2679,61 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </form>
             )}
 
-            {/* Departments Table */}
-            <div className="overflow-x-auto border border-slate-100 rounded-2xl">
+            {/* Mobile Departments Cards (< md) — Single-line compact rows */}
+            <div className="md:hidden space-y-1.5">
+              {departments.map((dept) => {
+                const deptMembers = scopedMembers.filter((m) => m.departmentCode === dept.code);
+                return (
+                  <div
+                    key={dept.id}
+                    className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 px-2.5 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                        {dept.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                        {deptMembers.length} TV
+                      </span>
+                      {canModifyDepartments && (
+                        <>
+                          <button
+                            onClick={() => setEditingDepartment(dept)}
+                            className="p-1 text-slate-400 hover:text-blue-700 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                            title="Chỉnh sửa"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() =>
+                              setConfirmDeleteTarget({
+                                title: `Xóa ban ngành ${dept.name}?`,
+                                onConfirm: async () => {
+                                  const ok = await onDeleteDepartment(dept.id);
+                                  if (ok !== false) {
+                                    onShowNotification(`Đã xóa ban ngành ${dept.name}.`);
+                                  }
+                                },
+                              })
+                            }
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                            title="Xóa ban ngành"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Departments Table (md+) */}
+            <div className="hidden md:block overflow-x-auto border border-slate-100 rounded-2xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                   <tr>
@@ -2546,8 +2962,133 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </form>
             )}
 
-            {/* Members Table */}
-            <div className="overflow-x-auto border border-slate-100 rounded-2xl">
+            {/* Mobile Members Cards (< md) — Single-line row + tap to expand details */}
+            <div className="md:hidden space-y-1.5">
+              {scopedMembers
+                .filter((m) => {
+                  if (!searchQuery.trim()) return true;
+                  const q = searchQuery.toLowerCase();
+                  return (
+                    (m.fullName || '').toLowerCase().includes(q) ||
+                    (m.companyCode || '').toLowerCase().includes(q) ||
+                    (m.areaCode || '').toLowerCase().includes(q) ||
+                    (m.departmentCode || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((mem) => {
+                  const canEditThisMem = canModifyMember(mem);
+                  const safeScore =
+                    typeof mem.score === 'number' && Number.isFinite(mem.score) ? mem.score : 0;
+                  const isExpanded = expandedMobileCardId === `mem-${mem.id}`;
+                  const areaShort = mem.areaCode ? cleanRawAreaCode(mem.areaCode) : '';
+
+                  return (
+                    <div
+                      key={mem.id}
+                      className={`rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 overflow-hidden ${
+                        !mem.active ? 'opacity-70' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5 px-2.5 py-2">
+                        <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!canEditThisMem}
+                            onClick={() => {
+                              onUpdateMember({ ...mem, active: !mem.active });
+                              onShowNotification(
+                                mem.active
+                                  ? `Đã tạm dừng tính điểm cho ${mem.fullName || 'thành viên'}.`
+                                  : `Đã kích hoạt hoạt động cho ${mem.fullName || 'thành viên'}.`
+                              );
+                            }}
+                            title={mem.active ? 'Đang hoạt động (bấm để tạm dừng)' : 'Tạm dừng (bấm để kích hoạt)'}
+                            className="p-0.5 shrink-0 cursor-pointer disabled:cursor-default"
+                          >
+                            <span
+                              className={`block w-2 h-2 rounded-full ${
+                                mem.active ? 'bg-emerald-500' : 'bg-slate-400'
+                              }`}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedMobileCardId(isExpanded ? null : `mem-${mem.id}`)
+                            }
+                            className="min-w-0 flex-1 flex items-center gap-1.5 text-left cursor-pointer"
+                          >
+                            <span className="font-bold text-slate-900 dark:text-white text-xs truncate">
+                              {mem.fullName || 'Chưa đặt tên'}
+                            </span>
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0 truncate max-w-[92px]">
+                              {[mem.companyCode, areaShort, mem.departmentCode]
+                                .filter(Boolean)
+                                .join('·')}
+                            </span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="font-black text-slate-900 dark:text-white text-[11px] tabular-nums">
+                            {safeScore.toLocaleString('vi-VN')}đ
+                          </span>
+                          {canEditThisMem && (
+                            <>
+                              <button
+                                onClick={() => setEditingMember(mem)}
+                                className="p-1 text-slate-400 hover:text-blue-700 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                                title="Chỉnh sửa"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() =>
+                                  setConfirmDeleteTarget({
+                                    title: `Xóa thành viên ${mem.fullName}?`,
+                                    onConfirm: () => {
+                                      onDeleteMember(mem.id);
+                                      onShowNotification(`Đã xóa thành viên ${mem.fullName}.`);
+                                    },
+                                  })
+                                }
+                                className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                                title="Xóa thành viên"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="px-2.5 pb-2 pt-1 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+                          <span className="truncate">
+                            {mem.code ? `${mem.code} · ` : ''}
+                            {[
+                              mem.companyCode || '-',
+                              mem.areaCode ? formatAreaDisplayName(mem.areaCode) : '-',
+                              mem.departmentCode || '-',
+                              `${mem.targets?.length || 0} ĐT`,
+                            ].join(' · ')}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                              mem.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {mem.active ? 'Hoạt động' : 'Tạm dừng'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Desktop Members Table (md+) */}
+            <div className="hidden md:block overflow-x-auto border border-slate-100 rounded-2xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                   <tr>
@@ -4007,7 +4548,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Sample list preview */}
-              <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden max-h-48 overflow-y-auto text-xs">
+              <div className="md:hidden space-y-1 max-h-48 overflow-y-auto">
+                {membersPreview.members.slice(0, 10).map((m, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
+                  >
+                    <span className="font-bold text-slate-900 dark:text-white truncate">
+                      {m.fullName}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[110px]">
+                        {[m.companyCode, m.areaCode, m.departmentCode].filter(Boolean).join('·')}
+                      </span>
+                      <span className="font-mono font-bold text-[10px] text-blue-700 dark:text-blue-400">
+                        {m.code}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden max-h-48 overflow-y-auto text-xs">
                 <table className="w-full text-left">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px]">
                     <tr>

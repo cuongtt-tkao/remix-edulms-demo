@@ -160,7 +160,7 @@ export const AdminVocabularyTab: React.FC<AdminVocabularyTabProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setEnabled((v) => !v)}
@@ -292,8 +292,112 @@ export const AdminVocabularyTab: React.FC<AdminVocabularyTabProps> = ({
         </div>
       </div>
 
-      {/* Rules Table */}
-      <div className="overflow-x-auto border border-slate-200/90 dark:border-slate-800 rounded-2xl">
+      {/* Rules Mobile Cards — Single-line rows */}
+      <div className="md:hidden space-y-1.5">
+        {filteredRules.length === 0 ? (
+          <div className="py-8 text-center text-slate-400 text-xs border border-slate-200 dark:border-slate-800 rounded-2xl">
+            Không tìm thấy quy tắc phù hợp trong từ điển.
+          </div>
+        ) : (
+          filteredRules.map((rule, idx) => {
+            const isEditing = editingRuleId === rule.id;
+            return (
+              <div
+                key={`mob-rule-${rule.id}`}
+                className={`px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 ${
+                  !rule.enabled ? 'opacity-65' : ''
+                }`}
+              >
+                {isEditing ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-12 gap-2">
+                      <input
+                        type="text"
+                        value={editSource}
+                        onChange={(e) => setEditSource(e.target.value)}
+                        placeholder="Cụm từ gốc"
+                        className="col-span-8 h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-blue-400 text-xs font-bold text-slate-800 dark:text-white"
+                      />
+                      <input
+                        type="text"
+                        value={editCode}
+                        onChange={(e) => setEditCode(e.target.value)}
+                        placeholder="Mã hóa"
+                        className="col-span-4 h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-blue-400 text-xs font-extrabold text-indigo-700 dark:text-indigo-300"
+                      />
+                    </div>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmEdit(rule.id)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Lưu</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRuleId(null)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Hủy</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">
+                        {idx + 1}.
+                      </span>
+                      <span className="font-bold text-xs text-slate-800 dark:text-slate-100 truncate">
+                        {rule.source}
+                      </span>
+                      <span className="text-slate-400 text-[10px] shrink-0">→</span>
+                      <span className="inline-flex px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-extrabold text-[10px] shrink-0">
+                        {rule.code}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleRule(rule.id)}
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer transition ${
+                          rule.enabled
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {rule.enabled ? 'Bật' : 'Tắt'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(rule)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+                        title="Sửa cặp từ"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRule(rule.id)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                        title="Xóa cặp từ"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Rules Table (Desktop) */}
+      <div className="hidden md:block overflow-x-auto border border-slate-200/90 dark:border-slate-800 rounded-2xl">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 uppercase font-bold border-b border-slate-200 dark:border-slate-800">
             <tr>

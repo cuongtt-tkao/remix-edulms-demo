@@ -25,6 +25,7 @@ import {
   ToggleRight,
   Bell,
   Layers,
+  ChevronDown,
 } from 'lucide-react';
 import {
   UserAccount,
@@ -163,6 +164,9 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
   >(null);
   const [pinActionMode, setPinActionMode] = useState<'SET_NEW' | 'CLEAR'>('SET_NEW');
   const [newPinInput, setNewPinInput] = useState('');
+  const [isMatrixOpenMobile, setIsMatrixOpenMobile] = useState(false);
+  const [mobileMatrixRoleIdx, setMobileMatrixRoleIdx] = useState(0);
+  const [expandedMobileUserId, setExpandedMobileUserId] = useState<string | null>(null);
 
   // Quick Pre-Grant Form States
   const [newEmail, setNewEmail] = useState('');
@@ -1203,8 +1207,8 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <div className="w-32">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
+                    <div className="w-full sm:w-32">
                       <CustomSelect
                         size="sm"
                         searchable={false}
@@ -1222,7 +1226,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                         ariaLabel="Sion"
                       />
                     </div>
-                    <div className="w-28">
+                    <div className="w-full sm:w-28">
                       <CustomSelect
                         size="sm"
                         searchable={false}
@@ -1245,7 +1249,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                         ariaLabel="Khu vực"
                       />
                     </div>
-                    <div className="w-40">
+                    <div className="col-span-2 sm:w-40">
                       <CustomSelect
                         size="sm"
                         searchable={false}
@@ -1265,7 +1269,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                       type="button"
                       disabled={isUpdating === u.id}
                       onClick={() => handleApproveClick(u)}
-                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow-xs"
+                      className="justify-center px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow-xs"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Phê duyệt</span>
@@ -1278,7 +1282,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                         setRejectReason('');
                         setConfirmDelete({ type: 'REJECT_USER', user: u });
                       }}
-                      className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="justify-center px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <XCircle className="w-3.5 h-3.5" />
                       <span>Từ chối</span>
@@ -1490,47 +1494,36 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
               <div className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-2">
                 Danh sách cấp quyền trước ({preAssignedRoles.length}):
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {preAssignedRoles.map((pa) => (
                   <div
                     key={pa.email}
-                    className="flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200"
+                    className="flex items-center justify-between sm:justify-start gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200 w-full sm:w-auto max-w-full"
                   >
-                    <span className="font-semibold">{pa.email}</span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-700 text-white">
-                      {ROLE_LABELS[pa.role] || pa.role}
+                    <span className="font-semibold truncate min-w-0 flex-1 sm:flex-initial">
+                      {pa.email}
                     </span>
-                    {(pa.managedAreaCodes?.length || pa.managedCompanyCodes?.length) ? (
-                      <span className="text-[10px] text-slate-500">
-                        (
-                        {[
-                          ...(pa.managedCompanyCodes || []),
-                          ...(pa.managedAreaCodes || []).map((a) => {
-                            const p = parseAreaScopeEntry(a);
-                            return p.hasCompanyPrefix
-                              ? `${p.rawCompanyCode} · KV ${p.rawAreaCode}`
-                              : `KV ${p.rawAreaCode || a}`;
-                          }),
-                        ].join(', ')}
-                        )
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-700 text-white">
+                        {ROLE_LABELS[pa.role] || pa.role}
                       </span>
-                    ) : null}
-                    {onDeletePreAssignedRole && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfirmDelete({
-                            type: 'PRE_ASSIGN',
-                            email: pa.email,
-                            role: pa.role,
-                          })
-                        }
-                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                        title="Thu hồi quyền"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    )}
+                      {onDeletePreAssignedRole && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmDelete({
+                              type: 'PRE_ASSIGN',
+                              email: pa.email,
+                              role: pa.role,
+                            })
+                          }
+                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          title="Thu hồi quyền"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1551,9 +1544,9 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             {isAdminOrSuperAdmin && (
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+              <div className="grid grid-cols-2 sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
                 {(
                   [
                     { id: 'ALL', label: 'Tất cả' },
@@ -1566,7 +1559,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setApprovalFilter(tab.id)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    className={`px-2 py-1.5 sm:py-1 rounded-lg text-[11px] font-bold transition cursor-pointer text-center truncate ${
                       approvalFilter === tab.id
                         ? tab.id === 'PENDING' && pendingUsers.length > 0
                           ? 'bg-rose-600 text-white shadow-2xs'
@@ -1580,38 +1573,299 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
               </div>
             )}
 
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Tìm tên, email, khu vực..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 w-44 sm:w-52"
-              />
-            </div>
+            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:w-52">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Tìm tên, email, khu vực..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 w-full"
+                />
+              </div>
 
-            <div className="w-44">
-              <CustomSelect
-                size="sm"
-                searchable={false}
-                value={roleFilter}
-                onChange={(val) => setRoleFilter(val as 'ALL' | UserRole)}
-                menuMinWidth={240}
-                options={[
-                  { value: 'ALL', label: 'Tất cả cấp bậc' },
-                  ...ROLE_ORDER.map((r) => ({
-                    value: r,
-                    label: ROLE_DISPLAY_META[r].label,
-                    badge: ROLE_DISPLAY_META[r].codeBadge,
-                  })),
-                ]}
-              />
+              <div className="w-full sm:w-44">
+                <CustomSelect
+                  size="sm"
+                  searchable={false}
+                  value={roleFilter}
+                  onChange={(val) => setRoleFilter(val as 'ALL' | UserRole)}
+                  menuMinWidth={240}
+                  options={[
+                    { value: 'ALL', label: 'Tất cả cấp bậc' },
+                    ...ROLE_ORDER.map((r) => ({
+                      value: r,
+                      label: ROLE_DISPLAY_META[r].label,
+                      badge: ROLE_DISPLAY_META[r].codeBadge,
+                    })),
+                  ]}
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) — Compact 1-line rows with tap-to-expand */}
+        <div className="md:hidden space-y-1.5">
+          {filteredUsers.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-400 italic border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl">
+              Không tìm thấy tài khoản nào khớp bộ lọc.
+            </div>
+          ) : (
+            filteredUsers.map((user) => {
+              const effectiveRole = resolveEffectiveRole(user);
+              const roleMeta = ROLE_DISPLAY_META[effectiveRole];
+              const isSelf = user.id === currentUser?.id;
+              const isBootstrapSuperAdmin = BOOTSTRAP_SUPER_ADMIN_EMAILS.some(
+                (e) => e.toLowerCase() === (user.email || '').toLowerCase().trim()
+              );
+              const companyObj = companies.find((c) => c.code === user.companyCode);
+              const clusterLabels = (user.managedClusterIds || []).map((cid) => {
+                const matched = clusters.find(
+                  (cl) => cl.id === cid || normalizeOrgCode(cl.code) === normalizeOrgCode(cid)
+                );
+                return `Cụm ${matched?.name || matched?.code || cid}`;
+              });
+              const scopeParts = [
+                ...clusterLabels,
+                ...(user.managedCompanyCodes || []).map((c) => `Sion ${c}`),
+                ...(user.managedAreaCodes || []).map((a) => {
+                  const p = parseAreaScopeEntry(a);
+                  return p.hasCompanyPrefix
+                    ? `${p.rawCompanyCode} · KV ${p.rawAreaCode}`
+                    : `KV ${p.rawAreaCode || a}`;
+                }),
+                ...(user.managedUnitCodes || []).map((u) => `Uni ${u}`),
+              ];
+              const approvalStatus = resolveUserApprovalStatus(user);
+              const canModifyThisUserRole =
+                !isSelf &&
+                canAssignTargetRole(currentUser?.role, effectiveRole, effectiveRole);
+              const assignableRoleOptions = ROLE_ORDER.filter(
+                (r) => getRoleLevel(r) <= maxAssignableLevel
+              );
+              const canChangeThisUserPin =
+                Boolean(onResetUserPin) &&
+                isAdminOrSuperAdmin &&
+                (isSuperAdmin || effectiveRole !== 'SUPER_ADMIN');
+              const isExpanded = expandedMobileUserId === user.id;
+              const unitSummary = user.companyCode
+                ? `${companyObj?.code || user.companyCode}${user.areaCode ? `·${user.areaCode}` : ''}`
+                : '';
+
+              return (
+                <div
+                  key={user.id}
+                  className={`rounded-xl border overflow-hidden transition ${
+                    isSelf
+                      ? 'bg-purple-50/45 dark:bg-purple-950/20 border-purple-200/80 dark:border-purple-800/60'
+                      : approvalStatus === 'PENDING'
+                      ? 'bg-amber-50/55 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/60'
+                      : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-700/80'
+                  }`}
+                >
+                  {/* Single-line compact summary */}
+                  <button
+                    type="button"
+                    onClick={() => setExpandedMobileUserId(isExpanded ? null : user.id)}
+                    className="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0 overflow-hidden">
+                        {user.avatarUrl ? (
+                          <img
+                            src={user.avatarUrl}
+                            alt={user.fullName}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          (user.fullName || 'U').charAt(0).toUpperCase()
+                        )}
+                      </div>
+                      <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                        {user.fullName}
+                        {isSelf ? ' (Bạn)' : ''}
+                      </span>
+                      {approvalStatus === 'PENDING' && (
+                        <span className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-[9px] font-extrabold shrink-0">
+                          Chờ
+                        </span>
+                      )}
+                      {approvalStatus === 'REJECTED' && (
+                        <span className="px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-900/70 text-rose-700 dark:text-rose-200 text-[9px] font-extrabold shrink-0">
+                          Từ chối
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {unitSummary && (
+                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                          {unitSummary}
+                        </span>
+                      )}
+                      <span
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold ${roleMeta.badgeClass}`}
+                      >
+                        {roleMeta.shortLabel}
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {/* Expanded Detail & Actions */}
+                  {isExpanded && (
+                    <div className="px-2.5 pb-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
+                      <div className="text-[11px] space-y-0.5">
+                        <div className="text-slate-500 dark:text-slate-400 truncate">{user.email}</div>
+                        <div className="text-slate-700 dark:text-slate-200 font-semibold">
+                          {user.companyCode && user.areaCode ? (
+                            <>
+                              {companyObj?.code || user.companyCode} · KV {user.areaCode}
+                              {user.unitCode ? ` · ${user.unitCode}` : ''}
+                            </>
+                          ) : user.companyCode ? (
+                            <span className="text-amber-700 dark:text-amber-300">
+                              {companyObj?.code || user.companyCode} · Chờ phân bổ KV
+                            </span>
+                          ) : (
+                            <span className="text-amber-700 dark:text-amber-300">
+                              Chờ phân bổ đơn vị
+                            </span>
+                          )}
+                        </div>
+                        {scopeParts.length > 0 && (
+                          <div className="text-[10px] text-teal-700 dark:text-teal-300 font-semibold leading-snug break-words">
+                            Phụ trách: {scopeParts.join(', ')}
+                          </div>
+                        )}
+                      </div>
+
+                      {isAdminOrSuperAdmin && approvalStatus !== 'APPROVED' && (onApproveUser || onRejectUser) && (
+                        <div className="flex items-center gap-1.5">
+                          {onApproveUser && (
+                            <button
+                              type="button"
+                              disabled={isUpdating === user.id}
+                              onClick={() => handleApproveClick(user)}
+                              className="flex-1 justify-center px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{approvalStatus === 'REJECTED' ? 'Duyệt lại' : 'Phê duyệt'}</span>
+                            </button>
+                          )}
+                          {approvalStatus === 'PENDING' && onRejectUser && (
+                            <button
+                              type="button"
+                              disabled={isUpdating === user.id}
+                              onClick={() => {
+                                setRejectReason('');
+                                setConfirmDelete({ type: 'REJECT_USER', user });
+                              }}
+                              className="flex-1 justify-center px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              Từ chối
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {(canModifyThisUserRole ||
+                        canChangeThisUserPin ||
+                        (isSuperAdmin && onDeleteUserAccount && !isSelf && !isBootstrapSuperAdmin) ||
+                        (!isSelf && approvalStatus === 'APPROVED')) && (
+                        <div className="flex items-center gap-1.5">
+                          {canModifyThisUserRole ? (
+                            <div className="flex-1 min-w-0">
+                              <CustomSelect
+                                size="sm"
+                                searchable={false}
+                                menuMinWidth={220}
+                                disabled={isUpdating === user.id}
+                                value={effectiveRole}
+                                onChange={(val) => handleRoleChange(user, val as UserRole)}
+                                options={assignableRoleOptions.map((r) => ({
+                                  value: r,
+                                  label: ROLE_DISPLAY_META[r].label,
+                                  badge: ROLE_DISPLAY_META[r].codeBadge,
+                                }))}
+                              />
+                            </div>
+                          ) : (
+                            !isSelf &&
+                            approvalStatus === 'APPROVED' && (
+                              <span className="flex-1 text-[11px] text-slate-400 italic">
+                                Cấp ngang/cao hơn
+                              </span>
+                            )
+                          )}
+
+                          {canModifyThisUserRole && SCOPE_ENABLED_ROLES.includes(effectiveRole) && (
+                            <button
+                              type="button"
+                              onClick={() => openScopeModal(user, effectiveRole)}
+                              className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 cursor-pointer shrink-0"
+                              title="Chọn Sion / Khu vực / Uni phụ trách"
+                            >
+                              <SlidersHorizontal className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canChangeThisUserPin && (
+                            <button
+                              type="button"
+                              disabled={isUpdating === user.id}
+                              onClick={() => {
+                                setPinActionMode('SET_NEW');
+                                setNewPinInput('');
+                                setConfirmDelete({
+                                  type: 'RESET_PIN',
+                                  user,
+                                });
+                              }}
+                              className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 cursor-pointer shrink-0 disabled:opacity-50"
+                              title="Thay đổi hoặc đặt lại Mã cá nhân 6 số"
+                              aria-label={`Đổi Mã PIN cho ${user.fullName}`}
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {isSuperAdmin && onDeleteUserAccount && !isSelf && !isBootstrapSuperAdmin && (
+                            <button
+                              type="button"
+                              disabled={isUpdating === user.id}
+                              onClick={() =>
+                                setConfirmDelete({
+                                  type: 'USER',
+                                  user,
+                                  effectiveRole,
+                                })
+                              }
+                              className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 cursor-pointer shrink-0 disabled:opacity-50"
+                              title="Xóa tài khoản khỏi danh sách phân quyền"
+                              aria-label={`Xóa tài khoản ${user.fullName}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table (md+) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-400 uppercase text-[10px] tracking-wider font-extrabold">
@@ -1867,98 +2121,267 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
         </div>
       </div>
 
-      {/* Permission Matrix */}
-      <div className="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200 dark:border-slate-700 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-purple-700 dark:text-purple-300">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Ma trận Phân quyền Theo Cấp Độ (HT → QL Cụm → TS, NQ → Gru → Uni → TĐ)</span>
+      {/* Permission Matrix: Collapsible compact view on mobile + Full 7-col table on md+ */}
+      {(() => {
+        const mobileRoles = [
+          {
+            short: 'HT (Cấp 6-7)',
+            badgeCls: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
+            perms: [
+              { label: 'Xem BXH 15 người đầu tiên (Chung)', value: '✓ Có' },
+              { label: 'Xem BXH chi tiết & Dữ liệu tổng hợp', value: 'Toàn bộ' },
+              { label: 'Xem & hỗ trợ Sổ tay MĐ', value: 'Toàn bộ' },
+              { label: 'Trang Quản trị: Tổ chức & Nhân sự', value: 'Toàn bộ' },
+              { label: 'Phân quyền người dùng cấp dưới', value: '≤ Cấp 5 (Tổng: 7)' },
+              { label: 'Thay đổi / đặt lại Mã PIN 6 số', value: '✓ Có (Cấp 6–7)' },
+              { label: 'Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK', value: '✓ Có' },
+            ],
+          },
+          {
+            short: 'QL Cụm (Cấp 5)',
+            badgeCls: 'text-amber-700 bg-amber-50 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
+            perms: [
+              { label: 'Xem BXH 15 người đầu tiên (Chung)', value: '✓ Có' },
+              { label: 'Xem BXH chi tiết & Dữ liệu tổng hợp', value: 'Tổng các Sion trong cụm' },
+              { label: 'Xem & hỗ trợ Sổ tay MĐ', value: 'Cụm quản lý' },
+              { label: 'Trang Quản trị: Tổ chức & Nhân sự', value: 'Trong cụm' },
+              { label: 'Phân quyền người dùng cấp dưới', value: '≤ Cấp 4' },
+              { label: 'Thay đổi / đặt lại Mã PIN 6 số', value: '✗ Không' },
+              { label: 'Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK', value: '✗ Không' },
+            ],
+          },
+          {
+            short: 'TS, NQ (Cấp 4)',
+            badgeCls: 'text-purple-700 bg-purple-50 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800',
+            perms: [
+              { label: 'Xem BXH 15 người đầu tiên (Chung)', value: '✓ Có' },
+              { label: 'Xem BXH chi tiết & Dữ liệu tổng hợp', value: 'Thành viên Sion' },
+              { label: 'Xem & hỗ trợ Sổ tay MĐ', value: 'Sion mình' },
+              { label: 'Trang Quản trị: Tổ chức & Nhân sự', value: 'Trong Sion' },
+              { label: 'Phân quyền người dùng cấp dưới', value: '≤ Cấp 3' },
+              { label: 'Thay đổi / đặt lại Mã PIN 6 số', value: '✗ Không' },
+              { label: 'Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK', value: '✗ Không' },
+            ],
+          },
+          {
+            short: 'Gru (Cấp 3)',
+            badgeCls: 'text-teal-700 bg-teal-50 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800',
+            perms: [
+              { label: 'Xem BXH 15 người đầu tiên (Chung)', value: '✓ Có' },
+              { label: 'Xem BXH chi tiết & Dữ liệu tổng hợp', value: 'Uni & TV quản lý' },
+              { label: 'Xem & hỗ trợ Sổ tay MĐ', value: 'KV quản lý' },
+              { label: 'Trang Quản trị: Tổ chức & Nhân sự', value: 'Trong KV' },
+              { label: 'Phân quyền người dùng cấp dưới', value: '≤ Cấp 2' },
+              { label: 'Thay đổi / đặt lại Mã PIN 6 số', value: '✗ Không' },
+              { label: 'Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK', value: '✗ Không' },
+            ],
+          },
+          {
+            short: 'Uni (Cấp 2)',
+            badgeCls: 'text-sky-700 bg-sky-50 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
+            perms: [
+              { label: 'Xem BXH 15 người đầu tiên (Chung)', value: '✓ Có' },
+              { label: 'Xem BXH chi tiết & Dữ liệu tổng hợp', value: 'TV đội mình' },
+              { label: 'Xem & hỗ trợ Sổ tay MĐ', value: 'Đội Uni mình' },
+              { label: 'Trang Quản trị: Tổ chức & Nhân sự', value: 'Trong Uni' },
+              { label: 'Phân quyền người dùng cấp dưới', value: '≤ Cấp 1' },
+              { label: 'Thay đổi / đặt lại Mã PIN 6 số', value: '✗ Không' },
+              { label: 'Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK', value: '✗ Không' },
+            ],
+          },
+          {
+            short: 'TĐ (Cấp 1)',
+            badgeCls: 'text-slate-700 bg-slate-100 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+            perms: [
+              { label: 'Xem BXH 15 người đầu tiên (Chung)', value: '✓ Có' },
+              { label: 'Xem BXH chi tiết & Dữ liệu tổng hợp', value: 'Chỉ KQ của mình' },
+              { label: 'Xem & hỗ trợ Sổ tay MĐ', value: 'Cá nhân' },
+              { label: 'Trang Quản trị: Tổ chức & Nhân sự', value: '✗ Không' },
+              { label: 'Phân quyền người dùng cấp dưới', value: '✗ Không' },
+              { label: 'Thay đổi / đặt lại Mã PIN 6 số', value: '✗ Không' },
+              { label: 'Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK', value: '✗ Không' },
+            ],
+          },
+        ];
+        const activeMobileRole = mobileRoles[mobileMatrixRoleIdx] || mobileRoles[0];
+
+        return (
+          <div className="bg-white dark:bg-slate-800/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-200 dark:border-slate-700 space-y-3">
+            {/* Mobile Collapsible Header */}
+            <button
+              type="button"
+              onClick={() => setIsMatrixOpenMobile((v) => !v)}
+              className="md:hidden w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <ShieldCheck className="w-4 h-4 text-purple-700 dark:text-purple-300 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-purple-700 dark:text-purple-300 truncate">
+                    Ma trận Phân quyền theo Cấp độ
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {isMatrixOpenMobile ? 'Chạm để thu gọn' : 'Chạm để xem quyền hạn 6 cấp bậc'}
+                  </div>
+                </div>
+              </div>
+              <div className="p-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 shrink-0">
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isMatrixOpenMobile ? 'rotate-180' : ''
+                  }`}
+                />
+              </div>
+            </button>
+
+            {/* Mobile Expanded Content */}
+            {isMatrixOpenMobile && (
+              <div className="md:hidden space-y-3 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {mobileRoles.map((r, idx) => {
+                    const active = idx === mobileMatrixRoleIdx;
+                    return (
+                      <button
+                        key={r.short}
+                        type="button"
+                        onClick={() => setMobileMatrixRoleIdx(idx)}
+                        className={`px-2 py-1.5 rounded-xl text-[10px] font-extrabold border text-center transition cursor-pointer ${
+                          active
+                            ? 'bg-purple-700 text-white border-purple-700 shadow-xs'
+                            : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {r.short}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200/70 dark:border-slate-700">
+                    <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${activeMobileRole.badgeCls}`}>
+                      {activeMobileRole.short}
+                    </span>
+                    <span className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">
+                      Chung: BXH Top 15
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-200/60 dark:divide-slate-800 text-[11px]">
+                    {activeMobileRole.perms.map((p) => (
+                      <div key={p.label} className="py-1.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-600 dark:text-slate-300 font-medium">
+                          {p.label}
+                        </span>
+                        <span
+                          className={`font-bold text-right shrink-0 ${
+                            p.value.startsWith('✗')
+                              ? 'text-slate-400'
+                              : 'text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
+                          {p.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Desktop Header + Full 7-Column Matrix */}
+            <div className="hidden md:block space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-purple-700 dark:text-purple-300">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Ma trận Phân quyền Theo Cấp Độ (HT → QL Cụm → TS, NQ → Gru → Uni → TĐ)</span>
+                </div>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                  Chung: Xem được BXH 15 người đầu tiên
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-[11px] text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-500 font-bold">
+                      <th className="py-2 px-2">Phạm vi / Chức năng</th>
+                      <th className="py-2 px-2 text-center">HT (Cấp 6-7)</th>
+                      <th className="py-2 px-2 text-center">QL Cụm (Cấp 5)</th>
+                      <th className="py-2 px-2 text-center">TS, NQ (Cấp 4)</th>
+                      <th className="py-2 px-2 text-center">Gru (Cấp 3)</th>
+                      <th className="py-2 px-2 text-center">Uni (Cấp 2)</th>
+                      <th className="py-2 px-2 text-center">TĐ (Cấp 1)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tr>
+                      <td className="py-2 px-2 font-medium">Xem BXH 15 người đầu tiên (Chung)</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2 font-medium">Xem BXH chi tiết &amp; Dữ liệu tổng hợp</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">Toàn bộ</td>
+                      <td className="py-2 px-2 text-center text-amber-600 font-bold">Tổng các Sion trong cụm</td>
+                      <td className="py-2 px-2 text-center text-purple-600 font-bold">Thành viên Sion</td>
+                      <td className="py-2 px-2 text-center text-teal-600 font-bold">Uni &amp; TV quản lý</td>
+                      <td className="py-2 px-2 text-center text-sky-600 font-bold">TV đội mình</td>
+                      <td className="py-2 px-2 text-center text-slate-600 font-bold">Chỉ KQ của mình</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2 font-medium">Xem &amp; hỗ trợ Sổ tay MĐ</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">Toàn bộ</td>
+                      <td className="py-2 px-2 text-center text-amber-600 font-bold">Cụm quản lý</td>
+                      <td className="py-2 px-2 text-center text-purple-600 font-bold">Sion mình</td>
+                      <td className="py-2 px-2 text-center text-teal-600 font-bold">KV quản lý</td>
+                      <td className="py-2 px-2 text-center text-sky-600 font-bold">Đội Uni mình</td>
+                      <td className="py-2 px-2 text-center text-slate-600 font-bold">Cá nhân</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2 font-medium">Trang Quản trị: Tổ chức &amp; Nhân sự</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">Toàn bộ</td>
+                      <td className="py-2 px-2 text-center text-amber-600 font-bold">Trong cụm</td>
+                      <td className="py-2 px-2 text-center text-purple-600 font-bold">Trong Sion</td>
+                      <td className="py-2 px-2 text-center text-teal-600 font-bold">Trong KV</td>
+                      <td className="py-2 px-2 text-center text-sky-600 font-bold">Trong Uni</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2 font-medium">Phân quyền người dùng cấp dưới</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">≤ Cấp 5 (Tổng: 7)</td>
+                      <td className="py-2 px-2 text-center text-amber-600 font-bold">≤ Cấp 4</td>
+                      <td className="py-2 px-2 text-center text-purple-600 font-bold">≤ Cấp 3</td>
+                      <td className="py-2 px-2 text-center text-teal-600 font-bold">≤ Cấp 2</td>
+                      <td className="py-2 px-2 text-center text-sky-600 font-bold">≤ Cấp 1</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2 font-medium">Thay đổi / đặt lại Mã PIN 6 số</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓ (Cấp 6–7)</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2 font-medium">Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK</td>
+                      <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                      <td className="py-2 px-2 text-center text-slate-300">✗</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-            Chung: Xem được BXH 15 người đầu tiên
-          </span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[11px] text-left">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-500 font-bold">
-                <th className="py-2 px-2">Phạm vi / Chức năng</th>
-                <th className="py-2 px-2 text-center">HT (Cấp 6-7)</th>
-                <th className="py-2 px-2 text-center">QL Cụm (Cấp 5)</th>
-                <th className="py-2 px-2 text-center">TS, NQ (Cấp 4)</th>
-                <th className="py-2 px-2 text-center">Gru (Cấp 3)</th>
-                <th className="py-2 px-2 text-center">Uni (Cấp 2)</th>
-                <th className="py-2 px-2 text-center">TĐ (Cấp 1)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr>
-                <td className="py-2 px-2 font-medium">Xem BXH 15 người đầu tiên (Chung)</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
-              </tr>
-              <tr>
-                <td className="py-2 px-2 font-medium">Xem BXH chi tiết &amp; Dữ liệu tổng hợp</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">Toàn bộ</td>
-                <td className="py-2 px-2 text-center text-amber-600 font-bold">Tổng các Sion trong cụm</td>
-                <td className="py-2 px-2 text-center text-purple-600 font-bold">Thành viên Sion</td>
-                <td className="py-2 px-2 text-center text-teal-600 font-bold">Uni &amp; TV quản lý</td>
-                <td className="py-2 px-2 text-center text-sky-600 font-bold">TV đội mình</td>
-                <td className="py-2 px-2 text-center text-slate-600 font-bold">Chỉ KQ của mình</td>
-              </tr>
-              <tr>
-                <td className="py-2 px-2 font-medium">Xem &amp; hỗ trợ Sổ tay MĐ</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">Toàn bộ</td>
-                <td className="py-2 px-2 text-center text-amber-600 font-bold">Cụm quản lý</td>
-                <td className="py-2 px-2 text-center text-purple-600 font-bold">Sion mình</td>
-                <td className="py-2 px-2 text-center text-teal-600 font-bold">KV quản lý</td>
-                <td className="py-2 px-2 text-center text-sky-600 font-bold">Đội Uni mình</td>
-                <td className="py-2 px-2 text-center text-slate-600 font-bold">Cá nhân</td>
-              </tr>
-              <tr>
-                <td className="py-2 px-2 font-medium">Trang Quản trị: Tổ chức &amp; Nhân sự</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">Toàn bộ</td>
-                <td className="py-2 px-2 text-center text-amber-600 font-bold">Trong cụm</td>
-                <td className="py-2 px-2 text-center text-purple-600 font-bold">Trong Sion</td>
-                <td className="py-2 px-2 text-center text-teal-600 font-bold">Trong KV</td>
-                <td className="py-2 px-2 text-center text-sky-600 font-bold">Trong Uni</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-              </tr>
-              <tr>
-                <td className="py-2 px-2 font-medium">Phân quyền người dùng cấp dưới</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">≤ Cấp 5 (Tổng: 7)</td>
-                <td className="py-2 px-2 text-center text-amber-600 font-bold">≤ Cấp 4</td>
-                <td className="py-2 px-2 text-center text-purple-600 font-bold">≤ Cấp 3</td>
-                <td className="py-2 px-2 text-center text-teal-600 font-bold">≤ Cấp 2</td>
-                <td className="py-2 px-2 text-center text-sky-600 font-bold">≤ Cấp 1</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-              </tr>
-              <tr>
-                <td className="py-2 px-2 font-medium">Thay đổi / đặt lại Mã PIN 6 số</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓ (Cấp 6–7)</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-              </tr>
-              <tr>
-                <td className="py-2 px-2 font-medium">Cấu hình Hệ thống, Điểm, Banner, Duyệt ĐK</td>
-                <td className="py-2 px-2 text-center text-emerald-600 font-bold">✓</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-                <td className="py-2 px-2 text-center text-slate-300">✗</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Modal chọn phạm vi Sion / Khu vực / Uni cho QL Cụm, TS/NQ, Gru, Uni */}
       {scopeModalUser && (
