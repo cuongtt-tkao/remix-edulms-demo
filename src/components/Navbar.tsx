@@ -26,6 +26,8 @@ import {
   BarChart3,
   Sparkles,
   BellRing,
+  Landmark,
+  School,
 } from 'lucide-react';
 import { UserAccount, ROLE_DISPLAY_META, canAccessAdminPanel, AppLogoConfig } from '../types/edulms';
 import { AppLogoMark } from './AppLogoMark';
@@ -47,6 +49,8 @@ export type AppTab =
   | 'EVENT_HUB'
   | 'EDU_LMS'
   | 'EDU_CMS'
+  | 'EDU_ELOHIM_ACADEMY'
+  | 'EDU_NGV_SCHOOL'
   | 'ADMIN';
 
 interface TopHeaderProps {
@@ -683,6 +687,22 @@ export const SideNavigation: React.FC<SideNavigationProps> = ({
           accent: 'text-amber-300',
           visible: true,
         },
+        {
+          id: 'EDU_ELOHIM_ACADEMY',
+          label: 'Học viện Elohim',
+          subLabel: 'Đề mục · Đang chuẩn bị nội dung',
+          icon: Landmark,
+          accent: 'text-sky-400',
+          visible: true,
+        },
+        {
+          id: 'EDU_NGV_SCHOOL',
+          label: 'Trường học NGV nam, nữ',
+          subLabel: 'Đề mục · Đang chuẩn bị nội dung',
+          icon: School,
+          accent: 'text-indigo-400',
+          visible: true,
+        },
       ],
     },
     {
@@ -993,7 +1013,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           type="button"
           onClick={() => onSelectTab('EDU_LMS')}
           className={`flex flex-col items-center justify-center gap-0.5 py-1 cursor-pointer transition-colors ${
-            activeTab === 'EDU_LMS' || activeTab === 'EDU_CMS'
+            activeTab === 'EDU_LMS' ||
+            activeTab === 'EDU_CMS' ||
+            activeTab === 'EDU_ELOHIM_ACADEMY' ||
+            activeTab === 'EDU_NGV_SCHOOL'
               ? 'text-sky-600 dark:text-sky-400 font-bold'
               : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
           }`}

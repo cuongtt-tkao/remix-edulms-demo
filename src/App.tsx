@@ -135,7 +135,7 @@ import { RegionalDetailModal } from './components/RegionalDetailModal';
 import { RulesModal } from './components/RulesModal';
 import { GratitudeCheerPage } from './components/GratitudeCheerPage';
 import { Footer } from './components/Footer';
-import { Shield, Lock, ArrowRight, Calendar, Award, Users, Sliders, Bell, X, AlertTriangle } from 'lucide-react';
+import { Shield, Lock, ArrowRight, Calendar, Award, Users, Sliders, Bell, X, AlertTriangle, Landmark, School } from 'lucide-react';
 import {
   auth,
   db,
@@ -6406,6 +6406,74 @@ export default function App() {
                 onOpenAuthModal={() => openAuthModalWithMode('LOGIN')}
                 onShowNotification={showNotification}
               />
+            </main>
+          )}
+
+          {/* TAB: HỌC VIỆN ELOHIM (Mục Edu - Đề mục) */}
+          {activeTab === 'EDU_ELOHIM_ACADEMY' && (
+            <main className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 w-full py-4 sm:py-8 flex-1">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-xl mx-auto text-center shadow-sm border border-slate-200/80 dark:border-slate-800 my-6">
+                <div className="w-16 h-16 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center mx-auto mb-4 border border-sky-200 dark:border-sky-800/70">
+                  <Landmark className="w-8 h-8" />
+                </div>
+                <h2 className="font-bold text-xl text-slate-900 dark:text-white mb-2">
+                  Học viện Elohim
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
+                  Đề mục đã được khởi tạo trong Menu Giáo dục. Nội dung và chương trình học sẽ được cập nhật trong thời gian tới.
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('EDU_LMS')}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+                  >
+                    Về LMS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('ENTRY')}
+                    className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Về Trang chính</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </main>
+          )}
+
+          {/* TAB: TRƯỜNG HỌC NGV NAM, NỮ (Mục Edu - Đề mục) */}
+          {activeTab === 'EDU_NGV_SCHOOL' && (
+            <main className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 w-full py-4 sm:py-8 flex-1">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-xl mx-auto text-center shadow-sm border border-slate-200/80 dark:border-slate-800 my-6">
+                <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-4 border border-indigo-200 dark:border-indigo-800/70">
+                  <School className="w-8 h-8" />
+                </div>
+                <h2 className="font-bold text-xl text-slate-900 dark:text-white mb-2">
+                  Trường học NGV nam, nữ
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
+                  Đề mục đã được khởi tạo trong Menu Giáo dục. Nội dung và chương trình đào tạo sẽ được cập nhật trong thời gian tới.
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('EDU_LMS')}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+                  >
+                    Về LMS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('ENTRY')}
+                    className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Về Trang chính</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
             </main>
           )}
 
