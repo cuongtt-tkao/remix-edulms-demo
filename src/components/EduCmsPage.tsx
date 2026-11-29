@@ -405,14 +405,6 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
   };
 
   // ---------- RBAC Scoped Filters & Personnel Lists ----------
-  const companyNameByCode = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of companies) {
-      map.set(normalizeOrgCode(c.code), c.name);
-    }
-    return map;
-  }, [companies]);
-
   const scopedFilterCompanies = useMemo(
     () => getScopedCompanyOptions(currentUser, companies, members),
     [currentUser, companies, members]
@@ -455,169 +447,6 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
     [cmsProfiles, currentUser]
   );
 
-  const memberByProfileId = useMemo(() => {
-    const memberById = new Map<string, Member>();
-    const memberByFullKey = new Map<string, Member>();
-    const memberByCompanyName = new Map<string, Member>();
-    const nameBuckets = new Map<string, Member[]>();
-
-    for (const m of members) {
-      memberById.set(m.id, m);
-      const normName = normalizeEduText(m.fullName);
-      const compKey = normalizeOrgCode(m.companyCode);
-      const areaKey = normalizeOrgCode(m.areaCode);
-      const fullKey = `${compKey}|${areaKey}|${normName}`;
-      if (!memberByFullKey.has(fullKey)) {
-        memberByFullKey.set(fullKey, m);
-      }
-      const compNameKey = `${compKey}|${normName}`;
-      if (!memberByCompanyName.has(compNameKey)) {
-        memberByCompanyName.set(compNameKey, m);
-      }
-      const bucket = nameBuckets.get(normName) || [];
-      bucket.push(m);
-      nameBuckets.set(normName, bucket);
-    }
-
-    const memberIdByProfileFromAssign = new Map<string, string>();
-    for (const a of assignments) {
-      if (a.cmsProfileId && a.memberId && !memberIdByProfileFromAssign.has(a.cmsProfileId)) {
-        memberIdByProfileFromAssign.set(a.cmsProfileId, a.memberId);
-      }
-    }
-
-    const map = new Map<string, Member>();
-    for (const p of scopedCmsProfiles) {
-      const assignedMemberId = memberIdByProfileFromAssign.get(p.id);
-      if (assignedMemberId && memberById.has(assignedMemberId)) {
-        map.set(p.id, memberById.get(assignedMemberId)!);
-        continue;
-      }
-      const normName = normalizeEduText(p.fullName);
-      const compKey = normalizeOrgCode(p.companyCode);
-      const areaKey = normalizeOrgCode(p.areaCode);
-      const exactMatch = memberByFullKey.get(`${compKey}|${areaKey}|${normName}`);
-      if (exactMatch) {
-        map.set(p.id, exactMatch);
-        continue;
-      }
-      const compMatch = memberByCompanyName.get(`${compKey}|${normName}`);
-      if (compMatch) {
-        map.set(p.id, compMatch);
-        continue;
-      }
-      const uniqueNameMatches = nameBuckets.get(normName);
-      if (uniqueNameMatches && uniqueNameMatches.length === 1) {
-        map.set(p.id, uniqueNameMatches[0]);
-      }
-    }
-    return map;
-  }, [members, assignments, scopedCmsProfiles]);
-
-  const cmsProgressByProfileId = useMemo(() => {
-    const map = new Map<
-      string,
-      { totalLessons: number; totalVisits: number; monthsCount: number }
-    >();
-    const profileKeyToIds = new Map<string, string[]>();
-    for (const p of scopedCmsProfiles) {
-      const key = `${normalizeOrgCode(p.companyCode)}|${normalizeOrgCode(
-        p.areaCode || 'Chung'
-      )}|${normalizeEduText(p.fullName)}`;
-      const list = profileKeyToIds.get(key) || [];
-      list.push(p.id);
-      profileKeyToIds.set(key, list);
-    }
-
-    const statsMap = new Map<
-      string,
-      { lessonTopics: Set<string>; visitMonths: Set<string>; activeMonths: Set<string> }
-    >();
-
-    const ensureStats = (profileId: string) => {
-      let st = statsMap.get(profileId);
-      if (!st) {
-        st = { lessonTopics: new Set(), visitMonths: new Set(), activeMonths: new Set() };
-        statsMap.set(profileId, st);
-      }
-      return st;
-    };
-
-    for (const a of assignments) {
-      if (!(a.topicId || '').startsWith('cms_')) continue;
-      const isVisit = a.topicId.endsWith('_visit');
-      const present = isVisit
-        ? Boolean(
-            a.participated === true ||
-              a.completed === true ||
-              a.status === 'IN_PROGRESS' ||
-              a.status === 'COMPLETED' ||
-              a.note?.trim().toUpperCase() === 'O'
-          )
-        : Boolean(
-            a.participated === true ||
-              a.completed === true ||
-              a.status === 'IN_PROGRESS' ||
-              a.status === 'COMPLETED'
-          );
-      if (!present) continue;
-
-      let targetIds: string[] = [];
-      if (a.cmsProfileId) {
-        targetIds = [a.cmsProfileId];
-      } else {
-        const key = `${normalizeOrgCode(a.companyCode)}|${normalizeOrgCode(
-          a.areaCode || 'Chung'
-        )}|${normalizeEduText(a.studentName)}`;
-        targetIds = profileKeyToIds.get(key) || [];
-      }
-
-      const monthKey = a.weekLabel || a.topicId.split('_')[1] || '';
-      for (const pid of targetIds) {
-        const st = ensureStats(pid);
-        if (monthKey) st.activeMonths.add(monthKey);
-        if (isVisit) {
-          st.visitMonths.add(monthKey || a.topicId);
-        } else {
-          st.lessonTopics.add(a.topicId);
-        }
-      }
-    }
-
-    for (const [pid, st] of statsMap.entries()) {
-      map.set(pid, {
-        totalLessons: st.lessonTopics.size,
-        totalVisits: st.visitMonths.size,
-        monthsCount: st.activeMonths.size,
-      });
-    }
-    return map;
-  }, [assignments, scopedCmsProfiles]);
-
-  const matchesProfileSearch = (p: EduCmsProfile, rawQuery: string): boolean => {
-    const trimmed = rawQuery.trim();
-    if (!trimmed) return true;
-    const rawLower = trimmed.toLowerCase();
-    const normQuery = normalizeEduText(trimmed);
-    const linkedMember = memberByProfileId.get(p.id);
-    const memberCode = (linkedMember?.code || '').toLowerCase();
-    const normMemberCode = normalizeEduText(linkedMember?.code || '');
-    const normName = normalizeEduText(p.fullName);
-
-    return (
-      p.fullName.toLowerCase().includes(rawLower) ||
-      (normQuery.length > 0 && normName.includes(normQuery)) ||
-      (memberCode.length > 0 && memberCode.includes(rawLower)) ||
-      (normQuery.length > 0 && normMemberCode.length > 0 && normMemberCode.includes(normQuery)) ||
-      p.id.toLowerCase().includes(rawLower) ||
-      (linkedMember?.id || '').toLowerCase().includes(rawLower) ||
-      (p.areaCode || '').toLowerCase().includes(rawLower) ||
-      (p.companyCode || '').toLowerCase().includes(rawLower) ||
-      (p.note || '').toLowerCase().includes(rawLower) ||
-      (p.specialty || '').toLowerCase().includes(rawLower)
-    );
-  };
-
   const tdGroupList = useMemo(
     () => scopedCmsProfiles.filter((p) => p.stage !== 'NGV'),
     [scopedCmsProfiles]
@@ -649,15 +478,23 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
     return orgScopedTdGroup
       .filter((p) => {
         if (stageFilter !== 'ALL' && p.stage !== stageFilter) return false;
-        return matchesProfileSearch(p, searchQuery);
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          return (
+            p.fullName.toLowerCase().includes(q) ||
+            p.areaCode.toLowerCase().includes(q) ||
+            p.companyCode.toLowerCase().includes(q) ||
+            (p.note || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
       })
       .sort(
         (a, b) =>
-          (a.companyCode || '').localeCompare(b.companyCode || '', 'vi', { numeric: true }) ||
           (a.areaCode || '').localeCompare(b.areaCode || '', 'vi', { numeric: true }) ||
           a.fullName.localeCompare(b.fullName, 'vi')
       );
-  }, [orgScopedTdGroup, stageFilter, searchQuery, memberByProfileId]);
+  }, [orgScopedTdGroup, stageFilter, searchQuery]);
 
   const filteredNtdGroup = useMemo(() => {
     return ntdList
@@ -674,31 +511,26 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
         ) {
           return false;
         }
-        return matchesProfileSearch(p, searchQuery);
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          return (
+            p.fullName.toLowerCase().includes(q) ||
+            p.areaCode.toLowerCase().includes(q) ||
+            p.companyCode.toLowerCase().includes(q) ||
+            (p.specialty || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
       })
       .sort(
         (a, b) =>
-          (a.companyCode || '').localeCompare(b.companyCode || '', 'vi', { numeric: true }) ||
           (a.areaCode || '').localeCompare(b.areaCode || '', 'vi', { numeric: true }) ||
           a.fullName.localeCompare(b.fullName, 'vi')
       );
-  }, [ntdList, companyFilter, areaFilter, searchQuery, memberByProfileId]);
+  }, [ntdList, companyFilter, areaFilter, searchQuery]);
 
   const activeAudienceGroup: CmsAudienceGroup = subTab === 'NGV' ? 'ntd' : 'td';
   const displayedProfiles = subTab === 'NGV' ? filteredNtdGroup : filteredTdGroup;
-  const currentGroupTotal = subTab === 'NGV' ? ntdList.length : tdGroupList.length;
-  const otherTabMatchCount = subTab === 'NGV' ? filteredTdGroup.length : filteredNtdGroup.length;
-  const hasActiveFilter =
-    Boolean(searchQuery.trim()) ||
-    (subTab === 'PROGRESSION' && stageFilter !== 'ALL') ||
-    companyFilter !== 'ALL' ||
-    areaFilter !== 'ALL';
-  const resetFilters = () => {
-    setSearchQuery('');
-    setStageFilter('ALL');
-    setCompanyFilter('ALL');
-    setAreaFilter('ALL');
-  };
   const { year: selectedYearNum, month: selectedMonthNum } = parseMonthNumber(selectedMonth);
 
   // ---------- Monthly 2 Topics Resolution ----------
@@ -1383,7 +1215,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
               </button>
             </div>
 
-            {/* Search by name or member code */}
+            {/* Search */}
             <div
               className={`col-span-2 relative ${
                 subTab === 'PROGRESSION' ? 'sm:col-span-3' : 'sm:col-span-5'
@@ -1392,23 +1224,11 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Tìm tên hoặc mã thành viên..."
-                aria-label="Tìm kiếm theo tên hoặc mã thành viên"
+                placeholder="Tìm họ tên, khu vực..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
+                className="w-full pl-9 pr-3 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  title="Xóa tìm kiếm"
-                  aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
             </div>
 
             {/* Level filter for TĐM - TĐ2 */}
@@ -1517,56 +1337,6 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
             )}
           </div>
         )}
-
-        {/* Active filter & single-individual progress bar */}
-        {subTab !== 'TEMPLATES' && hasActiveFilter && (
-          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
-              <span>
-                Đang lọc:{' '}
-                <strong className="text-slate-900 dark:text-white tabular-nums">
-                  {displayedProfiles.length}/{currentGroupTotal}
-                </strong>{' '}
-                nhân sự
-              </span>
-              {displayedProfiles.length === 1 && (() => {
-                const single = displayedProfiles[0];
-                const singleCode = memberByProfileId.get(single.id)?.code;
-                const progress = cmsProgressByProfileId.get(single.id);
-                return (
-                  <span className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 font-medium">
-                    <strong className="font-bold">{single.fullName}</strong>
-                    {singleCode && (
-                      <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-white/80 dark:bg-slate-900/70 border border-emerald-200 dark:border-emerald-700">
-                        {singleCode}
-                      </span>
-                    )}
-                    <span className="text-emerald-700 dark:text-emerald-300">
-                      · Lũy kế CMS:{' '}
-                      <strong className="tabular-nums">
-                        {progress?.totalLessons || 0} buổi
-                      </strong>
-                      {' · '}
-                      <strong className="tabular-nums">
-                        {progress?.totalVisits || 0} thăm viếng
-                      </strong>
-                      {progress?.monthsCount ? ` (${progress.monthsCount} tháng)` : ''}
-                    </span>
-                  </span>
-                );
-              })()}
-            </div>
-
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="px-2.5 h-7 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <X className="w-3 h-3" />
-              <span>Đặt lại bộ lọc</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* ===================================================================== */}
@@ -1578,7 +1348,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-12 border-b border-slate-300 dark:border-slate-700">
             <div className="sm:col-span-5 bg-[#f7b178] dark:bg-amber-900/80 px-3 py-2 flex items-center justify-center text-center border-b sm:border-b-0 sm:border-r border-slate-300 dark:border-slate-700">
               <span className="text-[13px] sm:text-sm font-black tracking-wide text-[#9e1b1b] dark:text-amber-100 uppercase">
-                ĐIỂM DANH CMS HÀNG TUẦN
+                ĐIỂM DANH CMS
               </span>
             </div>
             <div className="sm:col-span-7 bg-[#2f80ed] dark:bg-blue-700 px-3 py-2 flex items-center justify-center text-center">
@@ -1592,52 +1362,19 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
           {displayedProfiles.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-3">
               <p>
-                {hasActiveFilter ? (
-                  <>
-                    Không tìm thấy nhân sự nào khớp bộ lọc trong danh sách{' '}
-                    <strong>{subTab === 'NGV' ? 'NTĐ' : 'TĐM – TĐ2'}</strong>.
-                  </>
-                ) : (
-                  <>
-                    Chưa có nhân sự nào trong danh sách{' '}
-                    <strong>{subTab === 'NGV' ? 'NTĐ' : 'TĐM – TĐ2'}</strong>.
-                  </>
-                )}
+                Chưa có nhân sự nào khớp bộ lọc trong danh sách{' '}
+                <strong>{subTab === 'NGV' ? 'NTĐ' : 'TĐM – TĐ2'}</strong>.
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {hasActiveFilter && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="px-3.5 h-9 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Xóa bộ lọc</span>
-                  </button>
-                )}
-                {searchQuery.trim() && otherTabMatchCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSubTab(subTab === 'NGV' ? 'PROGRESSION' : 'NGV')}
-                    className="px-3.5 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>
-                      Xem {otherTabMatchCount} kết quả ở tab{' '}
-                      {subTab === 'NGV' ? 'TĐM – TĐ2' : 'NTĐ'}
-                    </span>
-                  </button>
-                )}
-                {!hasActiveFilter && currentUser.role !== 'MEMBER' && (
-                  <button
-                    type="button"
-                    onClick={() => openCreateModal(subTab === 'NGV' ? 'NGV' : 'TD_MOI')}
-                    className="px-4 h-9 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>{subTab === 'NGV' ? 'Thêm NTĐ đầu tiên' : 'Thêm TĐ đầu tiên'}</span>
-                  </button>
-                )}
-              </div>
+              {currentUser.role !== 'MEMBER' && (
+                <button
+                  type="button"
+                  onClick={() => openCreateModal(subTab === 'NGV' ? 'NGV' : 'TD_MOI')}
+                  className="px-4 h-9 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{subTab === 'NGV' ? 'Thêm NTĐ đầu tiên' : 'Thêm TĐ đầu tiên'}</span>
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -1699,24 +1436,9 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                             <span className="font-bold text-[13px] text-slate-900 dark:text-white truncate">
                               {p.fullName}
                             </span>
-                            {subTab !== 'NGV' && memberByProfileId.get(p.id)?.code && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                                {memberByProfileId.get(p.id)?.code}
-                              </span>
-                            )}
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
-                            <span
-                              title={
-                                companyNameByCode.get(normalizeOrgCode(p.companyCode)) ||
-                                p.companyCode ||
-                                'Chưa gắn Sion'
-                              }
-                              className="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
-                            >
-                              {p.companyCode || '—'}
-                            </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${getAreaBadgeClass(
                                 p.areaCode
@@ -1817,11 +1539,8 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                       <th className="w-12 py-2.5 px-2 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
                         STT
                       </th>
-                      <th className="min-w-[190px] py-2.5 px-3 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
+                      <th className="min-w-[200px] py-2.5 px-3 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
                         HỌ TÊN
-                      </th>
-                      <th className="w-20 py-2.5 px-2 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
-                        Sion
                       </th>
                       <th className="w-24 py-2.5 px-2 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
                         Khu vực
@@ -1888,7 +1607,6 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                       </th>
                       <th className="py-1 px-2 border-r border-red-800/70" />
                       <th className="py-1 px-2 border-r border-red-800/70" />
-                      <th className="py-1 px-2 border-r border-red-800/70" />
                       <th className="py-1 px-2 text-center border-r border-red-800/70">
                         {liveCounts.c1}
                       </th>
@@ -1927,29 +1645,19 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                             {idx + 1}
                           </td>
 
-                          {/* HỌ TÊN + mã thành viên + hover/touch action buttons */}
+                          {/* HỌ TÊN + hover/touch action buttons */}
                           <td className="py-1.5 px-3 border-r border-slate-300 dark:border-slate-700">
                             <div className="flex items-center justify-between gap-2 min-w-0">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span
-                                  className="font-semibold text-[13px] text-slate-900 dark:text-white truncate"
-                                  title={
-                                    p.note
-                                      ? `${p.fullName} (${p.companyCode} · KV ${p.areaCode}) — ${p.note}`
-                                      : `${p.fullName} (${p.companyCode} · KV ${p.areaCode})`
-                                  }
-                                >
-                                  {p.fullName}
-                                </span>
-                                {subTab !== 'NGV' && memberByProfileId.get(p.id)?.code && (
-                                  <span
-                                    title="Mã thành viên"
-                                    className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
-                                  >
-                                    {memberByProfileId.get(p.id)?.code}
-                                  </span>
-                                )}
-                              </div>
+                              <span
+                                className="font-semibold text-[13px] text-slate-900 dark:text-white truncate"
+                                title={
+                                  p.note
+                                    ? `${p.fullName} (${p.companyCode} · KV ${p.areaCode}) — ${p.note}`
+                                    : `${p.fullName} (${p.companyCode} · KV ${p.areaCode})`
+                                }
+                              >
+                                {p.fullName}
+                              </span>
 
                               {canEdit && (
                                 <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity shrink-0">
@@ -1979,20 +1687,6 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                 </div>
                               )}
                             </div>
-                          </td>
-
-                          {/* Sion */}
-                          <td className="py-1 px-2 text-center border-r border-slate-300 dark:border-slate-700">
-                            <span
-                              className="inline-flex items-center justify-center min-w-[48px] px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
-                              title={
-                                companyNameByCode.get(normalizeOrgCode(p.companyCode)) ||
-                                p.companyCode ||
-                                'Chưa gắn Sion'
-                              }
-                            >
-                              {p.companyCode || '—'}
-                            </span>
                           </td>
 
                           {/* Khu vực */}
