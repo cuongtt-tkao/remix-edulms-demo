@@ -17,6 +17,7 @@ import {
   BookOpen,
   ExternalLink,
   Check,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   EduCmsProfile,
@@ -49,6 +50,7 @@ interface EduCmsPageProps {
   cmsProfiles: EduCmsProfile[];
   topics: EduWeeklyTopic[];
   curriculumTemplates?: EduCurriculumTemplate[];
+  templatesRulesMissing?: boolean;
   companies: Company[];
   areas: Area[];
   members?: Member[];
@@ -70,6 +72,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
   cmsProfiles,
   topics,
   curriculumTemplates = [],
+  templatesRulesMissing = false,
   companies,
   areas,
   members = [],
@@ -1091,7 +1094,23 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
 
       {/* SUB-TAB 3: KHO GIÁO TRÌNH CHUẨN (STANDALONE TEMPLATE LIBRARY) */}
       {subTab === 'TEMPLATES' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="space-y-4">
+          {templatesRulesMissing && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 p-3.5 sm:p-4 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-100">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="font-extrabold">
+                  Kho Giáo trình chuẩn đang chờ cập nhật Firestore Rules trên database (default)
+                </div>
+                <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                  Admin hãy vào <strong>Firebase Console</strong> → project <strong>gen-lang-client-0471372305</strong> →{' '}
+                  <strong>Firestore Database</strong> → chọn đúng database <strong>(default)</strong> → tab <strong>Rules</strong> → dán toàn bộ nội dung file <code>firestore.rules</code> mới nhất và bấm <strong>Publish</strong>.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Library List */}
           <div className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -1411,6 +1430,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                 )}
               </form>
             )}
+          </div>
           </div>
         </div>
       )}

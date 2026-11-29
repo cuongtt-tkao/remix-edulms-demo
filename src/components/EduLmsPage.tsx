@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   BarChart3,
   BookMarked,
   BookOpen,
@@ -14,6 +15,8 @@ import {
   Download,
   ExternalLink,
   GraduationCap,
+  HelpCircle,
+  LayoutGrid,
   Lock,
   MapPin,
   Pencil,
@@ -131,14 +134,14 @@ const RATING_BADGE_STYLES: Record<EduRatingTier, string> = {
     'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70',
 };
 
-const RATING_BAR_STYLES: Record<EduRatingTier, string> = {
-  CHUA_CO: 'bg-slate-300 dark:bg-slate-600',
-  YEU: 'bg-rose-500',
-  TRUNG_BINH: 'bg-amber-500',
-  KHA: 'bg-sky-500',
-  TOT: 'bg-teal-500',
-  XUAT_SAC: 'bg-emerald-500',
-  SIEU_XUAT_SAC: 'bg-indigo-600 dark:bg-indigo-500',
+const RATING_TEXT_STYLES: Record<EduRatingTier, string> = {
+  CHUA_CO: 'text-slate-500 dark:text-slate-400',
+  YEU: 'text-rose-600 dark:text-rose-400',
+  TRUNG_BINH: 'text-amber-700 dark:text-amber-400',
+  KHA: 'text-sky-700 dark:text-sky-300',
+  TOT: 'text-teal-700 dark:text-teal-300',
+  XUAT_SAC: 'text-emerald-700 dark:text-emerald-300',
+  SIEU_XUAT_SAC: 'text-indigo-700 dark:text-indigo-300',
 };
 
 const LEVEL_BADGE_STYLES: Record<EduTrack, string> = {
@@ -150,6 +153,13 @@ const LEVEL_BADGE_STYLES: Record<EduTrack, string> = {
     'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
   NGV:
     'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/60',
+};
+
+const LEVEL_TEXT_STYLES: Record<EduTrack, string> = {
+  TD_MOI: 'text-sky-700 dark:text-sky-300',
+  TD_I: 'text-emerald-700 dark:text-emerald-300',
+  TD_II: 'text-amber-700 dark:text-amber-300',
+  NGV: 'text-indigo-700 dark:text-indigo-300',
 };
 
 const RatingBadge: React.FC<{ rating: EduRatingResult }> = ({ rating }) => (
@@ -199,6 +209,18 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
   const [savingRowKeys, setSavingRowKeys] = useState<Record<string, boolean>>({});
   const [showWeekCurriculumPreview, setShowWeekCurriculumPreview] = useState(false);
   const [previewTopic, setPreviewTopic] = useState<EduWeeklyTopic | null>(null);
+
+  // Sheet 2 (Phân tích) streamlined view controls
+  const [analyticsViewMode, setAnalyticsViewMode] = useState<'LEVEL' | 'AREA'>('LEVEL');
+  const [analyticsMobileLayout, setAnalyticsMobileLayout] = useState<
+    'AUTO' | 'GRID' | 'COLLAPSIBLE'
+  >('AUTO');
+  const [expandedAnalyticsRowKeys, setExpandedAnalyticsRowKeys] = useState<
+    Record<string, boolean>
+  >({});
+  const [showAllAreasMobile, setShowAllAreasMobile] = useState(false);
+  const [areaSortBy, setAreaSortBy] = useState<'WEAKEST' | 'NAME'>('WEAKEST');
+  const [showRatingLegend, setShowRatingLegend] = useState(false);
 
   // Tab 3 (Topics & Curriculum) state
   const [activeTrack, setActiveTrack] = useState<EduTrack>('TD_MOI');
@@ -325,10 +347,28 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
     [managementRows]
   );
 
+  const visibleLevelAnalyticsRows = useMemo(() => {
+    if (levelFilter === 'ALL') return analyticsSummary.levelRows;
+    return analyticsSummary.levelRows.filter((r) => r.level === levelFilter);
+  }, [analyticsSummary.levelRows, levelFilter]);
+
   const areaAnalyticsRows = useMemo(
     () => buildLmsAreaAnalytics(managementRows),
     [managementRows]
   );
+
+  const sortedAreaAnalyticsRows = useMemo(() => {
+    if (areaSortBy === 'NAME') return areaAnalyticsRows;
+    return [...areaAnalyticsRows].sort((a, b) => {
+      const aRate = a.completedRate ?? 999;
+      const bRate = b.completedRate ?? 999;
+      if (aRate !== bRate) return aRate - bRate;
+      const aPart = a.participatedRate ?? 999;
+      const bPart = b.participatedRate ?? 999;
+      if (aPart !== bPart) return aPart - bPart;
+      return b.totalCount - a.totalCount;
+    });
+  }, [areaAnalyticsRows, areaSortBy]);
 
   const matchingWeekTopics = useMemo(() => {
     if (sheetWeekFilter === 'ALL') return [];
@@ -1617,123 +1657,136 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
               </div>
             ) : (
               <>
-                {/* Mobile Card List */}
-                <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-                  {managementRows.map((row, idx) => {
-                    const editable = canModifyRow(row);
-                    const isSaving = Boolean(savingRowKeys[row.rowKey]);
-                    return (
-                      <div key={row.rowKey} className="p-3.5 space-y-2.5 text-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[11px] font-mono text-slate-400 tabular-nums">
-                                #{idx + 1}
-                              </span>
-                              <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                                {row.name}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
-                              <span className="font-bold text-blue-700 dark:text-blue-300">
-                                {row.companyCode ? `${row.companyCode} · ` : ''}KV {row.areaCode || '—'}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-black border ${
-                                  LEVEL_BADGE_STYLES[row.level]
-                                }`}
-                              >
-                                {EDU_TRACK_LABELS[row.level]}
-                              </span>
-                            </div>
-                          </div>
+                {/* Mobile Compact Titled Table */}
+                <div className="md:hidden">
+                  <table className="w-full table-fixed text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800 text-[11px]">
+                      <tr>
+                        <th className="py-2 pl-3 pr-1.5">Name · KV / Level</th>
+                        <th className="py-2 px-1 text-center w-[60px] whitespace-nowrap">
+                          Tham gia
+                        </th>
+                        <th className="py-2 pl-1 pr-2.5 text-center w-[76px] whitespace-nowrap">
+                          Hoàn thành
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {managementRows.map((row, idx) => {
+                        const editable = canModifyRow(row);
+                        const isSaving = Boolean(savingRowKeys[row.rowKey]);
+                        return (
+                          <tr
+                            key={row.rowKey}
+                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                          >
+                            <td className="py-2 pl-3 pr-1.5 align-middle">
+                              <div className="flex items-center justify-between gap-1 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
+                                    {idx + 1}.
+                                  </span>
+                                  <span className="font-bold text-[13px] leading-tight text-slate-900 dark:text-white truncate">
+                                    {row.name}
+                                  </span>
+                                </div>
+                                {editable && (
+                                  <div className="inline-flex items-center shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => openManualModal({ row })}
+                                      className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                                      aria-label={`Sửa hoặc ghi chú cho ${row.name}`}
+                                      title="Sửa / Ghi chú"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    {row.assignment && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmDelete({
+                                            title: `Xóa trạng thái LMS tuần của "${row.name}"?`,
+                                            onConfirm: () => onDeleteAssignment(row.assignment!.id),
+                                          })
+                                        }
+                                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
+                                        aria-label={`Xóa bản ghi LMS của ${row.name}`}
+                                        title="Xóa bản ghi LMS"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
+                                <span className="font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0">
+                                  {row.companyCode ? `${row.companyCode} · ` : ''}KV {row.areaCode || '—'}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span
+                                  className={`font-extrabold whitespace-nowrap shrink-0 ${
+                                    LEVEL_TEXT_STYLES[row.level]
+                                  }`}
+                                >
+                                  {EDU_TRACK_LABELS[row.level]}
+                                </span>
+                                {row.note && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="truncate">{row.note}</span>
+                                  </>
+                                )}
+                              </div>
+                            </td>
 
-                          {editable && (
-                            <div className="inline-flex items-center gap-1 shrink-0">
+                            <td className="py-1.5 px-1 text-center align-middle">
                               <button
                                 type="button"
-                                onClick={() => openManualModal({ row })}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
-                                title="Sửa / Ghi chú"
+                                disabled={!editable || isSaving}
+                                onClick={() => handleToggleRowCheck(row, 'participated')}
+                                aria-label={`Đánh dấu Tham gia cho ${row.name}`}
+                                aria-pressed={row.participated}
+                                className="w-10 h-10 mx-auto inline-flex items-center justify-center rounded-lg hover:bg-blue-50/70 dark:hover:bg-slate-800/70 transition cursor-pointer disabled:opacity-50"
                               >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              {row.assignment && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setConfirmDelete({
-                                      title: `Xóa trạng thái LMS tuần của "${row.name}"?`,
-                                      onConfirm: () => onDeleteAssignment(row.assignment!.id),
-                                    })
-                                  }
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
-                                  title="Xóa bản ghi LMS"
+                                <span
+                                  className={`w-6 h-6 rounded-md border flex items-center justify-center transition ${
+                                    row.participated
+                                      ? 'bg-blue-600 border-blue-600 text-white shadow-2xs'
+                                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                                  }`}
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
+                                  {row.participated && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                </span>
+                              </button>
+                            </td>
 
-                        {row.note && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            Ghi chú: {row.note}
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            disabled={!editable || isSaving}
-                            onClick={() => handleToggleRowCheck(row, 'participated')}
-                            aria-pressed={row.participated}
-                            className={`min-h-[44px] px-3 rounded-xl border font-bold flex items-center justify-between transition cursor-pointer disabled:opacity-60 ${
-                              row.participated
-                                ? 'bg-blue-50 border-blue-300 text-blue-800 dark:bg-blue-950/60 dark:border-blue-700 dark:text-blue-200'
-                                : 'bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            <span>Tham gia</span>
-                            <span
-                              className={`w-5 h-5 rounded-md flex items-center justify-center border ${
-                                row.participated
-                                  ? 'bg-blue-600 border-blue-600 text-white'
-                                  : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
-                              }`}
-                            >
-                              {row.participated && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={!editable || isSaving}
-                            onClick={() => handleToggleRowCheck(row, 'completed')}
-                            aria-pressed={row.completed}
-                            className={`min-h-[44px] px-3 rounded-xl border font-bold flex items-center justify-between transition cursor-pointer disabled:opacity-60 ${
-                              row.completed
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-200'
-                                : 'bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            <span>Hoàn thành</span>
-                            <span
-                              className={`w-5 h-5 rounded-md flex items-center justify-center border ${
-                                row.completed
-                                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
-                              }`}
-                            >
-                              {row.completed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                            <td className="py-1.5 pl-1 pr-2.5 text-center align-middle">
+                              <button
+                                type="button"
+                                disabled={!editable || isSaving}
+                                onClick={() => handleToggleRowCheck(row, 'completed')}
+                                aria-label={`Đánh dấu Hoàn thành cho ${row.name}`}
+                                aria-pressed={row.completed}
+                                className="w-10 h-10 mx-auto inline-flex items-center justify-center rounded-lg hover:bg-emerald-50/70 dark:hover:bg-slate-800/70 transition cursor-pointer disabled:opacity-50"
+                              >
+                                <span
+                                  className={`w-6 h-6 rounded-md border flex items-center justify-center transition ${
+                                    row.completed
+                                      ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
+                                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                                  }`}
+                                >
+                                  {row.completed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                </span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
 
                 {/* Desktop Table: STT | Name | KV | Level | Tham gia | Hoàn thành | Ghi chú | Thao tác */}
@@ -1860,285 +1913,882 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: SHEET 2 - PHÂN TÍCH (TĐM, TĐ1, TĐ2, NGV + 2 Đánh giá riêng)   */}
+      {/* TAB 2: SHEET 2 - PHÂN TÍCH (TINH GỌN 4 CỘT · LEVEL / KV · 1 CHẠM)    */}
       {/* ===================================================================== */}
-      {workspaceTab === 'ANALYTICS' && (
-        <div className="space-y-4">
-          {/* Top 3 KPI Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
-              <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                Tổng SL nhân sự trong phạm vi
-              </div>
-              <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums mt-1">
-                {analyticsSummary.totalRow.totalCount}
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                {analyticsSummary.levelRows
-                  .map((r) => `${r.label}: ${r.totalCount}`)
-                  .join(' · ')}
-              </div>
-            </div>
+      {workspaceTab === 'ANALYTICS' && (() => {
+        const hasMultiAreas = areaAnalyticsRows.length > 1;
+        const effectiveView = analyticsViewMode === 'AREA' && hasMultiAreas ? 'AREA' : 'LEVEL';
+        const effectiveMobileLayout: 'GRID' | 'COLLAPSIBLE' =
+          analyticsMobileLayout === 'AUTO'
+            ? effectiveView === 'LEVEL'
+              ? 'GRID'
+              : 'COLLAPSIBLE'
+            : analyticsMobileLayout;
+        const showTotalRow = effectiveView === 'LEVEL' ? visibleLevelAnalyticsRows.length > 1 : true;
+        const levelTableRows = showTotalRow
+          ? [...visibleLevelAnalyticsRows, analyticsSummary.totalRow]
+          : visibleLevelAnalyticsRows;
+        const MOBILE_AREA_LIMIT = 6;
+        const hasExtraAreasMobile = sortedAreaAnalyticsRows.length > MOBILE_AREA_LIMIT;
+        const mobileAreaRows =
+          hasExtraAreasMobile && !showAllAreasMobile
+            ? sortedAreaAnalyticsRows.slice(0, MOBILE_AREA_LIMIT)
+            : sortedAreaAnalyticsRows;
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                  Tham gia / SL (%)
-                </div>
-                <div className="text-2xl font-black text-blue-700 dark:text-blue-300 tabular-nums mt-1">
-                  {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                  {analyticsSummary.totalRow.participatedCount} / {analyticsSummary.totalRow.totalCount} nhân sự
-                </div>
-              </div>
-              <RatingBadge rating={analyticsSummary.totalRow.participatedRating} />
-            </div>
+        const toggleAnalyticsExpand = (key: string) => {
+          setExpandedAnalyticsRowKeys((prev) => ({
+            ...prev,
+            [key]: !prev[key],
+          }));
+        };
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                  Hoàn thành / SL (%)
-                </div>
-                <div className="text-2xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums mt-1">
-                  {formatEduPercent(analyticsSummary.totalRow.completedRate)}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                  {analyticsSummary.totalRow.completedCount} / {analyticsSummary.totalRow.totalCount} nhân sự
-                </div>
-              </div>
-              <RatingBadge rating={analyticsSummary.totalRow.completedRating} />
-            </div>
-          </div>
+        const drillDownLevel = (level: EduTrack, label: string) => {
+          setLevelFilter(level);
+          setWorkspaceTab('MANAGEMENT');
+          onShowNotification(`Đang xem danh sách Level ${label} ở Sheet 1.`);
+        };
 
-          {/* Primary Level Breakdown Table */}
+        const drillDownArea = (companyCode: string, areaCode: string) => {
+          if (companyCode && companyCode !== '—') {
+            setCompanyFilter(companyCode);
+          }
+          if (areaCode && areaCode !== '—') {
+            setAreaFilter(areaCode);
+          }
+          setWorkspaceTab('MANAGEMENT');
+          onShowNotification(`Đang xem danh sách ${companyCode} · KV ${areaCode} ở Sheet 1.`);
+        };
+
+        return (
           <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-black text-slate-900 dark:text-white">
-                Bảng Phân tích theo 4 Level (TĐM · TĐ1 · TĐ2 · NGV)
-              </h2>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {sheetWeekFilter === 'ALL' ? 'Tổng hợp tất cả tuần' : sheetWeekFilter}
-              </span>
-            </div>
-
-            {/* Mobile Cards */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-              {[...analyticsSummary.levelRows, analyticsSummary.totalRow].map((item) => {
-                const isTotal = item.level === 'TOTAL';
-                return (
-                  <div
-                    key={item.level}
-                    className={`p-4 space-y-3 text-xs ${
-                      isTotal ? 'bg-slate-50/90 dark:bg-slate-800/50 font-bold' : ''
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-black text-slate-900 dark:text-white">
-                        {item.label}
-                      </span>
-                      <span className="font-mono text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                        SL: <strong>{item.totalCount}</strong>
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-300 tabular-nums">
-                          Tham gia: <strong>{item.participatedCount}/{item.totalCount}</strong> (
-                          {formatEduPercent(item.participatedRate)})
-                        </span>
-                        <RatingBadge rating={item.participatedRating} />
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${RATING_BAR_STYLES[item.participatedRating.tier]}`}
-                          style={{ width: `${Math.min(100, item.participatedRate || 0)}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-300 tabular-nums">
-                          Hoàn thành: <strong>{item.completedCount}/{item.totalCount}</strong> (
-                          {formatEduPercent(item.completedRate)})
-                        </span>
-                        <RatingBadge rating={item.completedRating} />
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${RATING_BAR_STYLES[item.completedRating.tier]}`}
-                          style={{ width: `${Math.min(100, item.completedRate || 0)}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="py-3 px-4">Level</th>
-                    <th className="py-3 px-4 text-right">SL</th>
-                    <th className="py-3 px-4">Tham gia / SL (%)</th>
-                    <th className="py-3 px-4">Đánh giá (Tham gia)</th>
-                    <th className="py-3 px-4">Hoàn thành / SL (%)</th>
-                    <th className="py-3 px-4">Đánh giá (Hoàn thành)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {[...analyticsSummary.levelRows, analyticsSummary.totalRow].map((item) => {
-                    const isTotal = item.level === 'TOTAL';
-                    return (
-                      <tr
-                        key={item.level}
-                        className={
-                          isTotal
-                            ? 'bg-slate-50 dark:bg-slate-800/60 font-extrabold border-t-2 border-slate-200 dark:border-slate-700'
-                            : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition'
-                        }
-                      >
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          {isTotal ? (
-                            <span className="font-black text-slate-900 dark:text-white">
-                              Tổng cộng
-                            </span>
-                          ) : (
-                            <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${
-                                LEVEL_BADGE_STYLES[item.level as EduTrack]
-                              }`}
-                            >
-                              {item.label}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                          {item.totalCount}
-                        </td>
-                        <td className="py-3.5 px-4 min-w-[180px]">
-                          <div className="flex items-center justify-between gap-2 tabular-nums">
-                            <span className="text-slate-600 dark:text-slate-300">
-                              {item.participatedCount} / {item.totalCount}
-                            </span>
-                            <span className="font-mono font-extrabold text-slate-900 dark:text-white">
-                              {formatEduPercent(item.participatedRate)}
-                            </span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${RATING_BAR_STYLES[item.participatedRating.tier]}`}
-                              style={{ width: `${Math.min(100, item.participatedRate || 0)}%` }}
-                            />
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <RatingBadge rating={item.participatedRating} />
-                        </td>
-                        <td className="py-3.5 px-4 min-w-[180px]">
-                          <div className="flex items-center justify-between gap-2 tabular-nums">
-                            <span className="text-slate-600 dark:text-slate-300">
-                              {item.completedCount} / {item.totalCount}
-                            </span>
-                            <span className="font-mono font-extrabold text-slate-900 dark:text-white">
-                              {formatEduPercent(item.completedRate)}
-                            </span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${RATING_BAR_STYLES[item.completedRating.tier]}`}
-                              style={{ width: `${Math.min(100, item.completedRate || 0)}%` }}
-                            />
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <RatingBadge rating={item.completedRating} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Rating Scale Legend */}
-            <div className="px-4 sm:px-5 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200">Thang đánh giá:</span>
-              <span>&lt; 50%: Yếu</span>
-              <span aria-hidden="true">·</span>
-              <span>50–59%: Trung bình</span>
-              <span aria-hidden="true">·</span>
-              <span>60–69%: Khá</span>
-              <span aria-hidden="true">·</span>
-              <span>70–79%: Tốt</span>
-              <span aria-hidden="true">·</span>
-              <span>80–89%: Xuất sắc</span>
-              <span aria-hidden="true">·</span>
-              <span>90–100%: Siêu xuất sắc</span>
-            </div>
-          </div>
-
-          {/* Breakdown by Khu vực (KV) */}
-          {areaAnalyticsRows.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <h2 className="text-sm font-black text-slate-900 dark:text-white">
-                  Phân tích chi tiết theo Khu vực (KV)
-                </h2>
-                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                  {areaAnalyticsRows.length} khu vực
+            {/* Compact Top Control & Summary Strip */}
+            <div className="px-3.5 sm:px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
+                <span className="font-black text-slate-900 dark:text-white">
+                  {sheetWeekFilter === 'ALL' ? 'Tổng hợp các tuần' : sheetWeekFilter}
+                </span>
+                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                <span className="text-slate-600 dark:text-slate-300">
+                  SL: <strong className="text-slate-900 dark:text-white">{analyticsSummary.totalRow.totalCount}</strong>
+                </span>
+                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                <span className="text-slate-600 dark:text-slate-300">
+                  Tham gia:{' '}
+                  <strong className={RATING_TEXT_STYLES[analyticsSummary.totalRow.participatedRating.tier]}>
+                    {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                  </strong>{' '}
+                  <span className="text-slate-500 dark:text-slate-400">
+                    ({analyticsSummary.totalRow.participatedCount}/{analyticsSummary.totalRow.totalCount})
+                  </span>
+                </span>
+                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                <span className="text-slate-600 dark:text-slate-300">
+                  Hoàn thành:{' '}
+                  <strong className={RATING_TEXT_STYLES[analyticsSummary.totalRow.completedRating.tier]}>
+                    {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                  </strong>{' '}
+                  <span className="text-slate-500 dark:text-slate-400">
+                    ({analyticsSummary.totalRow.completedCount}/{analyticsSummary.totalRow.totalCount})
+                  </span>
                 </span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
-                    <tr>
-                      <th className="py-2.5 px-4">Khu vực</th>
-                      <th className="py-2.5 px-4 text-right">SL</th>
-                      <th className="py-2.5 px-4">Tham gia / SL (%)</th>
-                      <th className="py-2.5 px-4">Đánh giá (Tham gia)</th>
-                      <th className="py-2.5 px-4">Hoàn thành / SL (%)</th>
-                      <th className="py-2.5 px-4">Đánh giá (Hoàn thành)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {areaAnalyticsRows.map((ar) => (
-                      <tr
-                        key={`${ar.companyCode}_${ar.areaCode}`}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition"
-                      >
-                        <td className="py-2.5 px-4 font-bold text-blue-700 dark:text-blue-300 whitespace-nowrap">
-                          {ar.companyCode} · KV {ar.areaCode}
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                          {ar.totalCount}
-                        </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums whitespace-nowrap">
-                          {ar.participatedCount}/{ar.totalCount} ({formatEduPercent(ar.participatedRate)})
-                        </td>
-                        <td className="py-2.5 px-4 whitespace-nowrap">
-                          <RatingBadge rating={ar.participatedRating} />
-                        </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums whitespace-nowrap">
-                          {ar.completedCount}/{ar.totalCount} ({formatEduPercent(ar.completedRate)})
-                        </td>
-                        <td className="py-2.5 px-4 whitespace-nowrap">
-                          <RatingBadge rating={ar.completedRating} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {hasMultiAreas && (
+                  <div className="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-extrabold">
+                    <button
+                      type="button"
+                      onClick={() => setAnalyticsViewMode('LEVEL')}
+                      className={`px-2.5 h-7.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                        effectiveView === 'LEVEL'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Theo Level ({visibleLevelAnalyticsRows.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAnalyticsViewMode('AREA')}
+                      className={`px-2.5 h-7.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                        effectiveView === 'AREA'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Theo Khu vực ({areaAnalyticsRows.length})
+                    </button>
+                  </div>
+                )}
+
+                {/* Mobile Display Switcher: Lưới thẻ gọn nhẹ | Bảng thu gọn */}
+                <div
+                  className="md:hidden inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-bold"
+                  role="group"
+                  aria-label="Chế độ hiển thị di động"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setAnalyticsMobileLayout('GRID')}
+                    aria-pressed={effectiveMobileLayout === 'GRID'}
+                    className={`px-2 h-7 rounded-lg inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
+                      effectiveMobileLayout === 'GRID'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <span>Thẻ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAnalyticsMobileLayout('COLLAPSIBLE')}
+                    aria-pressed={effectiveMobileLayout === 'COLLAPSIBLE'}
+                    className={`px-2 h-7 rounded-lg inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
+                      effectiveMobileLayout === 'COLLAPSIBLE'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    <Table2 className="w-3.5 h-3.5" />
+                    <span>Thu gọn</span>
+                  </button>
+                </div>
+
+                {effectiveView === 'AREA' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAreaSortBy((prev) => (prev === 'WEAKEST' ? 'NAME' : 'WEAKEST'))
+                    }
+                    className="px-2.5 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
+                    title="Đổi thứ tự sắp xếp Khu vực"
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{areaSortBy === 'WEAKEST' ? 'Thấp → Cao' : 'Theo tên KV'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowRatingLegend((prev) => !prev)}
+                  aria-expanded={showRatingLegend}
+                  className={`px-2.5 h-8 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition ${
+                    showRatingLegend
+                      ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>Thang điểm</span>
+                </button>
               </div>
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Collapsible Rating Legend */}
+            {showRatingLegend && (
+              <div className="px-4 sm:px-5 py-2.5 bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-bold text-slate-800 dark:text-slate-100">Mốc đánh giá:</span>
+                <span><strong className="text-rose-600 dark:text-rose-400">&lt;50%</strong> Yếu</span>
+                <span aria-hidden="true">·</span>
+                <span><strong className="text-amber-700 dark:text-amber-400">50–59%</strong> Trung bình</span>
+                <span aria-hidden="true">·</span>
+                <span><strong className="text-sky-700 dark:text-sky-300">60–69%</strong> Khá</span>
+                <span aria-hidden="true">·</span>
+                <span><strong className="text-teal-700 dark:text-teal-300">70–79%</strong> Tốt</span>
+                <span aria-hidden="true">·</span>
+                <span><strong className="text-emerald-700 dark:text-emerald-300">80–89%</strong> Xuất sắc</span>
+                <span aria-hidden="true">·</span>
+                <span><strong className="text-indigo-700 dark:text-indigo-300">90–100%</strong> Siêu xuất sắc</span>
+              </div>
+            )}
+
+            {/* Empty State */}
+            {analyticsSummary.totalRow.totalCount === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                Chưa có dữ liệu nhân sự trong phạm vi đang lọc để phân tích.
+              </div>
+            ) : (
+              <>
+                {/* ========================================================= */}
+                {/* MOBILE VIEW (< md): LƯỚI THẺ GỌN NHẸ HOẶC BẢNG THU GỌN   */}
+                {/* ========================================================= */}
+                <div className="md:hidden">
+                  {effectiveMobileLayout === 'GRID' ? (
+                    <>
+                      <div className="p-2.5 grid grid-cols-2 gap-2">
+                        {effectiveView === 'LEVEL'
+                          ? visibleLevelAnalyticsRows.map((item) => (
+                              <button
+                                key={item.level}
+                                type="button"
+                                onClick={() => drillDownLevel(item.level as EduTrack, item.label)}
+                                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.99] transition text-left p-2.5 cursor-pointer"
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span
+                                    className={`font-black text-xs whitespace-nowrap ${
+                                      LEVEL_TEXT_STYLES[item.level as EduTrack]
+                                    }`}
+                                  >
+                                    {item.label}
+                                  </span>
+                                  <span className="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                                    <span>{item.totalCount} NS</span>
+                                    <ChevronRight className="w-3 h-3 text-slate-400" />
+                                  </span>
+                                </div>
+
+                                <div className="mt-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                                  <div>
+                                    <div className="flex items-baseline justify-between gap-1 text-[11px]">
+                                      <span className="text-slate-500 dark:text-slate-400">Tham gia</span>
+                                      <span
+                                        className={`font-mono font-black tabular-nums ${
+                                          RATING_TEXT_STYLES[item.participatedRating.tier]
+                                        }`}
+                                      >
+                                        {formatEduPercent(item.participatedRate)}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1 text-[10px]">
+                                      <span className="font-mono text-slate-400 tabular-nums">
+                                        {item.participatedCount}/{item.totalCount}
+                                      </span>
+                                      <span
+                                        className={`font-bold truncate ${
+                                          RATING_TEXT_STYLES[item.participatedRating.tier]
+                                        }`}
+                                      >
+                                        {item.participatedRating.label}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <div className="flex items-baseline justify-between gap-1 text-[11px]">
+                                      <span className="text-slate-500 dark:text-slate-400">Hoàn thành</span>
+                                      <span
+                                        className={`font-mono font-black tabular-nums ${
+                                          RATING_TEXT_STYLES[item.completedRating.tier]
+                                        }`}
+                                      >
+                                        {formatEduPercent(item.completedRate)}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1 text-[10px]">
+                                      <span className="font-mono text-slate-400 tabular-nums">
+                                        {item.completedCount}/{item.totalCount}
+                                      </span>
+                                      <span
+                                        className={`font-bold truncate ${
+                                          RATING_TEXT_STYLES[item.completedRating.tier]
+                                        }`}
+                                      >
+                                        {item.completedRating.label}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </button>
+                            ))
+                          : mobileAreaRows.map((ar) => (
+                              <button
+                                key={`${ar.companyCode}_${ar.areaCode}`}
+                                type="button"
+                                onClick={() => drillDownArea(ar.companyCode, ar.areaCode)}
+                                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.99] transition text-left p-2.5 cursor-pointer"
+                              >
+                                <div className="flex items-center justify-between gap-1 min-w-0">
+                                  <span className="font-extrabold text-xs text-blue-700 dark:text-blue-300 truncate">
+                                    {ar.companyCode} · {ar.areaCode}
+                                  </span>
+                                  <span className="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                                    <span>{ar.totalCount}</span>
+                                    <ChevronRight className="w-3 h-3 text-slate-400" />
+                                  </span>
+                                </div>
+
+                                <div className="mt-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                                  <div>
+                                    <div className="flex items-baseline justify-between gap-1 text-[11px]">
+                                      <span className="text-slate-500 dark:text-slate-400">Tham gia</span>
+                                      <span
+                                        className={`font-mono font-black tabular-nums ${
+                                          RATING_TEXT_STYLES[ar.participatedRating.tier]
+                                        }`}
+                                      >
+                                        {formatEduPercent(ar.participatedRate)}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1 text-[10px]">
+                                      <span className="font-mono text-slate-400 tabular-nums">
+                                        {ar.participatedCount}/{ar.totalCount}
+                                      </span>
+                                      <span
+                                        className={`font-bold truncate ${
+                                          RATING_TEXT_STYLES[ar.participatedRating.tier]
+                                        }`}
+                                      >
+                                        {ar.participatedRating.label}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <div className="flex items-baseline justify-between gap-1 text-[11px]">
+                                      <span className="text-slate-500 dark:text-slate-400">Hoàn thành</span>
+                                      <span
+                                        className={`font-mono font-black tabular-nums ${
+                                          RATING_TEXT_STYLES[ar.completedRating.tier]
+                                        }`}
+                                      >
+                                        {formatEduPercent(ar.completedRate)}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1 text-[10px]">
+                                      <span className="font-mono text-slate-400 tabular-nums">
+                                        {ar.completedCount}/{ar.totalCount}
+                                      </span>
+                                      <span
+                                        className={`font-bold truncate ${
+                                          RATING_TEXT_STYLES[ar.completedRating.tier]
+                                        }`}
+                                      >
+                                        {ar.completedRating.label}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </button>
+                            ))}
+                      </div>
+
+                      {effectiveView === 'AREA' && hasExtraAreasMobile && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllAreasMobile((prev) => !prev)}
+                          className="w-full py-2.5 text-center text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 inline-flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          {showAllAreasMobile ? (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                              <span>Thu gọn danh sách</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5" />
+                              <span>
+                                Xem thêm {sortedAreaAnalyticsRows.length - MOBILE_AREA_LIMIT} khu vực
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* Mobile Collapsible 3-Column Table */}
+                      <table className="w-full table-fixed text-left text-xs">
+                        <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800 text-[11px]">
+                          <tr>
+                            <th className="py-2 pl-3 pr-1.5">
+                              {effectiveView === 'LEVEL' ? 'Level · SL' : 'Khu vực · SL'}
+                            </th>
+                            <th className="py-2 px-1 text-right w-[72px] whitespace-nowrap">
+                              Tham gia
+                            </th>
+                            <th className="py-2 pl-1 pr-3 text-right w-[82px] whitespace-nowrap">
+                              Hoàn thành
+                            </th>
+                          </tr>
+                        </thead>
+
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {effectiveView === 'LEVEL'
+                            ? levelTableRows.map((item) => {
+                                const isTotal = item.level === 'TOTAL';
+                                const rowKey = `LVL_${item.level}`;
+                                const isExpanded = Boolean(expandedAnalyticsRowKeys[rowKey]);
+                                return (
+                                  <React.Fragment key={rowKey}>
+                                    <tr
+                                      onClick={() => {
+                                        if (!isTotal) toggleAnalyticsExpand(rowKey);
+                                      }}
+                                      className={
+                                        isTotal
+                                          ? 'bg-slate-50/90 dark:bg-slate-800/60 font-extrabold border-t-2 border-slate-200 dark:border-slate-700'
+                                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer'
+                                      }
+                                    >
+                                      <td className="py-2.5 pl-3 pr-1.5 min-w-0">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                          {!isTotal &&
+                                            (isExpanded ? (
+                                              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                            ) : (
+                                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                            ))}
+                                          <span
+                                            className={`truncate ${
+                                              isTotal
+                                                ? 'font-black text-slate-900 dark:text-white'
+                                                : `font-extrabold ${LEVEL_TEXT_STYLES[item.level as EduTrack]}`
+                                            }`}
+                                          >
+                                            {isTotal ? 'Tổng cộng' : item.label}
+                                          </span>
+                                          <span className="text-[11px] font-mono font-semibold text-slate-400 tabular-nums shrink-0">
+                                            ({item.totalCount})
+                                          </span>
+                                        </div>
+                                      </td>
+
+                                      <td
+                                        className={`py-2.5 px-1 text-right font-mono font-black tabular-nums whitespace-nowrap ${
+                                          RATING_TEXT_STYLES[item.participatedRating.tier]
+                                        }`}
+                                      >
+                                        {formatEduPercent(item.participatedRate)}
+                                      </td>
+
+                                      <td
+                                        className={`py-2.5 pl-1 pr-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${
+                                          RATING_TEXT_STYLES[item.completedRating.tier]
+                                        }`}
+                                      >
+                                        {formatEduPercent(item.completedRate)}
+                                      </td>
+                                    </tr>
+
+                                    {!isTotal && isExpanded && (
+                                      <tr className="bg-slate-50/75 dark:bg-slate-800/45">
+                                        <td colSpan={3} className="px-3 py-2 text-[11px]">
+                                          <div className="flex items-center justify-between gap-2">
+                                            <div className="space-y-0.5 tabular-nums min-w-0">
+                                              <div className="text-slate-600 dark:text-slate-300">
+                                                Tham gia:{' '}
+                                                <span className="font-mono font-bold">
+                                                  {item.participatedCount}/{item.totalCount}
+                                                </span>{' '}
+                                                ·{' '}
+                                                <strong
+                                                  className={
+                                                    RATING_TEXT_STYLES[item.participatedRating.tier]
+                                                  }
+                                                >
+                                                  {item.participatedRating.label}
+                                                </strong>
+                                              </div>
+                                              <div className="text-slate-600 dark:text-slate-300">
+                                                Hoàn thành:{' '}
+                                                <span className="font-mono font-bold">
+                                                  {item.completedCount}/{item.totalCount}
+                                                </span>{' '}
+                                                ·{' '}
+                                                <strong
+                                                  className={
+                                                    RATING_TEXT_STYLES[item.completedRating.tier]
+                                                  }
+                                                >
+                                                  {item.completedRating.label}
+                                                </strong>
+                                              </div>
+                                            </div>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                drillDownLevel(item.level as EduTrack, item.label)
+                                              }
+                                              className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                                            >
+                                              <span>Xem Sheet 1</span>
+                                              <ChevronRight className="w-3.5 h-3.5" />
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })
+                            : (
+                                <>
+                                  {mobileAreaRows.map((ar) => {
+                                    const rowKey = `AREA_${ar.companyCode}_${ar.areaCode}`;
+                                    const isExpanded = Boolean(expandedAnalyticsRowKeys[rowKey]);
+                                    return (
+                                      <React.Fragment key={rowKey}>
+                                        <tr
+                                          onClick={() => toggleAnalyticsExpand(rowKey)}
+                                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                                        >
+                                          <td className="py-2.5 pl-3 pr-1.5 min-w-0">
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                              {isExpanded ? (
+                                                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                              ) : (
+                                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                              )}
+                                              <span className="font-bold text-blue-700 dark:text-blue-300 truncate">
+                                                {ar.companyCode} · KV {ar.areaCode}
+                                              </span>
+                                              <span className="text-[11px] font-mono font-semibold text-slate-400 tabular-nums shrink-0">
+                                                ({ar.totalCount})
+                                              </span>
+                                            </div>
+                                          </td>
+
+                                          <td
+                                            className={`py-2.5 px-1 text-right font-mono font-black tabular-nums whitespace-nowrap ${
+                                              RATING_TEXT_STYLES[ar.participatedRating.tier]
+                                            }`}
+                                          >
+                                            {formatEduPercent(ar.participatedRate)}
+                                          </td>
+
+                                          <td
+                                            className={`py-2.5 pl-1 pr-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${
+                                              RATING_TEXT_STYLES[ar.completedRating.tier]
+                                            }`}
+                                          >
+                                            {formatEduPercent(ar.completedRate)}
+                                          </td>
+                                        </tr>
+
+                                        {isExpanded && (
+                                          <tr className="bg-slate-50/75 dark:bg-slate-800/45">
+                                            <td colSpan={3} className="px-3 py-2 text-[11px]">
+                                              <div className="flex items-center justify-between gap-2">
+                                                <div className="space-y-0.5 tabular-nums min-w-0">
+                                                  <div className="text-slate-600 dark:text-slate-300">
+                                                    Tham gia:{' '}
+                                                    <span className="font-mono font-bold">
+                                                      {ar.participatedCount}/{ar.totalCount}
+                                                    </span>{' '}
+                                                    ·{' '}
+                                                    <strong
+                                                      className={
+                                                        RATING_TEXT_STYLES[ar.participatedRating.tier]
+                                                      }
+                                                    >
+                                                      {ar.participatedRating.label}
+                                                    </strong>
+                                                  </div>
+                                                  <div className="text-slate-600 dark:text-slate-300">
+                                                    Hoàn thành:{' '}
+                                                    <span className="font-mono font-bold">
+                                                      {ar.completedCount}/{ar.totalCount}
+                                                    </span>{' '}
+                                                    ·{' '}
+                                                    <strong
+                                                      className={
+                                                        RATING_TEXT_STYLES[ar.completedRating.tier]
+                                                      }
+                                                    >
+                                                      {ar.completedRating.label}
+                                                    </strong>
+                                                  </div>
+                                                </div>
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    drillDownArea(ar.companyCode, ar.areaCode)
+                                                  }
+                                                  className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                                                >
+                                                  <span>Xem Sheet 1</span>
+                                                  <ChevronRight className="w-3.5 h-3.5" />
+                                                </button>
+                                              </div>
+                                            </td>
+                                          </tr>
+                                        )}
+                                      </React.Fragment>
+                                    );
+                                  })}
+
+                                  {sortedAreaAnalyticsRows.length > 1 && (
+                                    <tr className="bg-slate-50/90 dark:bg-slate-800/60 font-extrabold border-t-2 border-slate-200 dark:border-slate-700">
+                                      <td className="py-2.5 pl-3 pr-1.5 font-black text-slate-900 dark:text-white truncate">
+                                        Tổng ({sortedAreaAnalyticsRows.length} KV ·{' '}
+                                        <span className="font-mono tabular-nums">
+                                          {analyticsSummary.totalRow.totalCount}
+                                        </span>
+                                        )
+                                      </td>
+                                      <td
+                                        className={`py-2.5 px-1 text-right font-mono font-black tabular-nums whitespace-nowrap ${
+                                          RATING_TEXT_STYLES[
+                                            analyticsSummary.totalRow.participatedRating.tier
+                                          ]
+                                        }`}
+                                      >
+                                        {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                                      </td>
+                                      <td
+                                        className={`py-2.5 pl-1 pr-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${
+                                          RATING_TEXT_STYLES[
+                                            analyticsSummary.totalRow.completedRating.tier
+                                          ]
+                                        }`}
+                                      >
+                                        {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                                      </td>
+                                    </tr>
+                                  )}
+                                </>
+                              )}
+                        </tbody>
+                      </table>
+
+                      {effectiveView === 'AREA' && hasExtraAreasMobile && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllAreasMobile((prev) => !prev)}
+                          className="w-full py-2.5 text-center text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 inline-flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          {showAllAreasMobile ? (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                              <span>Thu gọn danh sách</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5" />
+                              <span>
+                                Xem thêm {sortedAreaAnalyticsRows.length - MOBILE_AREA_LIMIT} khu vực
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* ========================================================= */}
+                {/* DESKTOP VIEW (>= md): 4-Column Streamlined Table          */}
+                {/* ========================================================= */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="py-2.5 px-5">
+                          {effectiveView === 'LEVEL' ? 'Level' : 'Khu vực'}
+                        </th>
+                        <th className="py-2.5 px-4 text-right w-14">SL</th>
+                        <th className="py-2.5 px-4">Tham gia</th>
+                        <th className="py-2.5 px-5">Hoàn thành</th>
+                      </tr>
+                    </thead>
+
+                    {effectiveView === 'LEVEL' ? (
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {levelTableRows.map((item) => {
+                          const isTotal = item.level === 'TOTAL';
+                          return (
+                            <tr
+                              key={item.level}
+                              onClick={() => {
+                                if (isTotal) return;
+                                drillDownLevel(item.level as EduTrack, item.label);
+                              }}
+                              title={isTotal ? undefined : `Bấm để xem danh sách ${item.label} ở Sheet 1`}
+                              className={
+                                isTotal
+                                  ? 'bg-slate-50/90 dark:bg-slate-800/60 font-extrabold border-t-2 border-slate-200 dark:border-slate-700'
+                                  : 'hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition cursor-pointer group'
+                              }
+                            >
+                              <td className="py-3 px-5 whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {isTotal ? (
+                                    <span className="font-black text-slate-900 dark:text-white">
+                                      Tổng cộng
+                                    </span>
+                                  ) : (
+                                    <>
+                                      <span
+                                        className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${
+                                          LEVEL_BADGE_STYLES[item.level as EduTrack]
+                                        }`}
+                                      >
+                                        {item.label}
+                                      </span>
+                                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition" />
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+
+                              <td className="py-3 px-4 text-right font-mono font-extrabold text-slate-900 dark:text-white tabular-nums">
+                                {item.totalCount}
+                              </td>
+
+                              <td className="py-3 px-4">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <span
+                                    className={`font-mono font-black text-sm tabular-nums ${
+                                      RATING_TEXT_STYLES[item.participatedRating.tier]
+                                    }`}
+                                  >
+                                    {formatEduPercent(item.participatedRate)}
+                                  </span>
+                                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                    ({item.participatedCount}/{item.totalCount})
+                                  </span>
+                                  <RatingBadge rating={item.participatedRating} />
+                                </div>
+                              </td>
+
+                              <td className="py-3 px-5">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <span
+                                    className={`font-mono font-black text-sm tabular-nums ${
+                                      RATING_TEXT_STYLES[item.completedRating.tier]
+                                    }`}
+                                  >
+                                    {formatEduPercent(item.completedRate)}
+                                  </span>
+                                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                    ({item.completedCount}/{item.totalCount})
+                                  </span>
+                                  <RatingBadge rating={item.completedRating} />
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    ) : (
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {sortedAreaAnalyticsRows.map((ar) => (
+                          <tr
+                            key={`${ar.companyCode}_${ar.areaCode}`}
+                            onClick={() => drillDownArea(ar.companyCode, ar.areaCode)}
+                            title={`Bấm để xem danh sách ${ar.companyCode} · KV ${ar.areaCode} ở Sheet 1`}
+                            className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition cursor-pointer group"
+                          >
+                            <td className="py-3 px-5 font-bold text-blue-700 dark:text-blue-300 whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <span>
+                                  {ar.companyCode} · KV {ar.areaCode}
+                                </span>
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition" />
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4 text-right font-mono font-extrabold text-slate-900 dark:text-white tabular-nums">
+                              {ar.totalCount}
+                            </td>
+
+                            <td className="py-3 px-4">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span
+                                  className={`font-mono font-black text-sm tabular-nums ${
+                                    RATING_TEXT_STYLES[ar.participatedRating.tier]
+                                  }`}
+                                >
+                                  {formatEduPercent(ar.participatedRate)}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                  ({ar.participatedCount}/{ar.totalCount})
+                                </span>
+                                <RatingBadge rating={ar.participatedRating} />
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-5">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span
+                                  className={`font-mono font-black text-sm tabular-nums ${
+                                    RATING_TEXT_STYLES[ar.completedRating.tier]
+                                  }`}
+                                >
+                                  {formatEduPercent(ar.completedRate)}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                  ({ar.completedCount}/{ar.totalCount})
+                                </span>
+                                <RatingBadge rating={ar.completedRating} />
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+
+                        {sortedAreaAnalyticsRows.length > 1 && (
+                          <tr className="bg-slate-50/90 dark:bg-slate-800/60 font-extrabold border-t-2 border-slate-200 dark:border-slate-700">
+                            <td className="py-3 px-5 font-black text-slate-900 dark:text-white whitespace-nowrap">
+                              Tổng cộng ({sortedAreaAnalyticsRows.length} KV)
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-extrabold text-slate-900 dark:text-white tabular-nums">
+                              {analyticsSummary.totalRow.totalCount}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span
+                                  className={`font-mono font-black text-sm tabular-nums ${
+                                    RATING_TEXT_STYLES[
+                                      analyticsSummary.totalRow.participatedRating.tier
+                                    ]
+                                  }`}
+                                >
+                                  {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                  ({analyticsSummary.totalRow.participatedCount}/
+                                  {analyticsSummary.totalRow.totalCount})
+                                </span>
+                                <RatingBadge
+                                  rating={analyticsSummary.totalRow.participatedRating}
+                                />
+                              </div>
+                            </td>
+                            <td className="py-3 px-5">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span
+                                  className={`font-mono font-black text-sm tabular-nums ${
+                                    RATING_TEXT_STYLES[
+                                      analyticsSummary.totalRow.completedRating.tier
+                                    ]
+                                  }`}
+                                >
+                                  {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                  ({analyticsSummary.totalRow.completedCount}/
+                                  {analyticsSummary.totalRow.totalCount})
+                                </span>
+                                <RatingBadge
+                                  rating={analyticsSummary.totalRow.completedRating}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    )}
+                  </table>
+                </div>
+
+                {/* Subtle 1-line Drill-down Hint */}
+                <div className="px-3.5 sm:px-5 py-2 bg-slate-50/60 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="hidden md:inline">
+                    Mẹo: Bấm trực tiếp vào một dòng {effectiveView === 'LEVEL' ? 'Level' : 'Khu vực'} để chuyển nhanh sang <strong>Sheet 1: Quản lý</strong> xem danh sách chi tiết.
+                  </span>
+                  <span className="md:hidden">
+                    {effectiveMobileLayout === 'GRID'
+                      ? `Mẹo: Bấm vào thẻ ${effectiveView === 'LEVEL' ? 'Level' : 'Khu vực'} để mở Sheet 1.`
+                      : 'Mẹo: Bấm vào dòng để xem xếp loại chi tiết · Bấm "Xem Sheet 1" để mở danh sách.'}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ===================================================================== */}
       {/* TAB 3: CHỦ ĐỀ & GIÁO TRÌNH (4 Cấp độ TĐM, TĐ1, TĐ2, NGV)              */}

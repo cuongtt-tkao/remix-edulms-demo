@@ -539,7 +539,7 @@ export const WorkSchedulePage: React.FC<WorkSchedulePageProps> = ({
 
   const canDownloadExcel = canExportExcel(currentUser?.role);
 
-  const handleExportExcel = (scopeMode: 'SELF' | 'TEAM', specificOwnerKey?: string) => {
+  const handleExportExcel = async (scopeMode: 'SELF' | 'TEAM', specificOwnerKey?: string) => {
     if (!currentUser) {
       onOpenAuthModal();
       return;
@@ -549,7 +549,7 @@ export const WorkSchedulePage: React.FC<WorkSchedulePageProps> = ({
       return;
     }
     try {
-      const res = exportWorkSchedulesByRbacExcel({
+      const res = await exportWorkSchedulesByRbacExcel({
         viewer: currentUser,
         workSchedules,
         members,
@@ -568,7 +568,7 @@ export const WorkSchedulePage: React.FC<WorkSchedulePageProps> = ({
         );
       } else {
         onShowNotification(
-          `Đã xuất ${res.fileName} (${res.recordsCount} tuần · ${res.peopleCount} nhân sự).`
+          `Đã xuất ${res.fileName} (${res.recordsCount} lượt tuần · ${res.peopleCount} nhân sự).`
         );
       }
     } catch (err: any) {

@@ -3770,24 +3770,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           if (!currentUser) return;
-                          const res = exportWorkSchedulesByRbacExcel({
-                            viewer: currentUser,
-                            workSchedules,
-                            members,
-                            period: wsExportPeriod,
-                            selectedWeekStart: weekStartStr,
-                            targetMonth: monthStr,
-                            scopeMode: 'TEAM',
-                            filterCompanyCode: wsExportCompany,
-                            filterAreaCode: wsExportArea,
-                            filterOwnerKey: wsExportOwnerKey,
-                            includeWs: appearanceConfig?.llvWidgets?.showWsSection ?? true,
-                          });
-                          onShowNotification(
-                            `Đã xuất ${res.fileName} (${res.recordsCount} tuần · ${res.peopleCount} nhân sự).`
-                          );
+                          try {
+                            const res = await exportWorkSchedulesByRbacExcel({
+                              viewer: currentUser,
+                              workSchedules,
+                              members,
+                              period: wsExportPeriod,
+                              selectedWeekStart: weekStartStr,
+                              targetMonth: monthStr,
+                              scopeMode: 'TEAM',
+                              filterCompanyCode: wsExportCompany,
+                              filterAreaCode: wsExportArea,
+                              filterOwnerKey: wsExportOwnerKey,
+                              includeWs: appearanceConfig?.llvWidgets?.showWsSection ?? true,
+                            });
+                            onShowNotification(
+                              `Đã xuất ${res.fileName} (${res.recordsCount} lượt tuần · ${res.peopleCount} nhân sự).`
+                            );
+                          } catch (err: any) {
+                            onShowNotification(err?.message || 'Không thể xuất Excel lịch làm việc.');
+                          }
                         }}
                         className="w-full py-2.5 px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                       >

@@ -153,6 +153,7 @@ import {
 } from './firebase';
 import {
   diagnoseWriteDenied,
+  isPermissionDeniedError,
   logUserContext,
   setActiveDebugUserContext,
 } from './utils/rulesDiagnostics';
@@ -524,6 +525,7 @@ export default function App() {
   const [eduAssignments, setEduAssignments] = useState<EduTopicAssignment[]>([]);
   const [eduCmsProfiles, setEduCmsProfiles] = useState<EduCmsProfile[]>([]);
   const [eduCurriculumTemplates, setEduCurriculumTemplates] = useState<EduCurriculumTemplate[]>([]);
+  const [eduTemplatesRulesMissing, setEduTemplatesRulesMissing] = useState<boolean>(false);
   const [eduLoading, setEduLoading] = useState<boolean>(false);
   const [cmsNavIntent, setCmsNavIntent] = useState<{
     subTab: 'PROGRESSION' | 'NGV' | 'TEMPLATES';
@@ -2238,6 +2240,7 @@ export default function App() {
       setEduAssignments([]);
       setEduCmsProfiles([]);
       setEduCurriculumTemplates([]);
+      setEduTemplatesRulesMissing(false);
       setEduLoading(false);
       return;
     }
@@ -2272,6 +2275,7 @@ export default function App() {
     const unsubTemplates = onSnapshot(
       collection(db, 'edu_curriculum_templates'),
       (snap) => {
+        setEduTemplatesRulesMissing(false);
         setEduCurriculumTemplates(
           snap.docs.map((d) => ({
             ...(d.data() as Omit<EduCurriculumTemplate, 'id'>),
@@ -2280,13 +2284,20 @@ export default function App() {
         );
       },
       (err) => {
+        if (isPermissionDeniedError(err)) {
+          setEduTemplatesRulesMissing(true);
+          setEduCurriculumTemplates([]);
+          console.warn(
+            `[Firestore] Database "${FIRESTORE_DATABASE_ID}" chưa Publish rules cho edu_curriculum_templates (Kho Giáo trình chuẩn).`
+          );
+          if (isAdminRole(effectiveCurrentUser.role)) {
+            setRulesSyncWarning(
+              `Database "${FIRESTORE_DATABASE_ID}" chưa được Publish bản firestore.rules mới cho Kho Giáo trình chuẩn (edu_curriculum_templates). Admin hãy mở Firebase Console → Firestore Database → chọn đúng "${FIRESTORE_DATABASE_ID}" → tab Rules → dán toàn bộ firestore.rules mới nhất và bấm Publish.`
+            );
+          }
+          return;
+        }
         console.warn('[Firestore] Lỗi đọc edu_curriculum_templates:', err);
-        void logUserContext({
-          queryPoint: 'edu_curriculum_templates',
-          operation: 'LIST',
-          error: err,
-          uiUser: effectiveCurrentUser,
-        });
       }
     );
     unsubs.push(unsubTemplates);
@@ -3357,11 +3368,29 @@ export default function App() {
     const rand = Math.random().toString(36).slice(2, 7);
     const id = existingId || `tpl_${firebaseUser?.uid || 'u'}_${Date.now()}_${rand}`;
     const clean = JSON.parse(JSON.stringify(template));
-    await setDoc(doc(db, 'edu_curriculum_templates', id), clean);
+    try {
+      await setDoc(doc(db, 'edu_curriculum_templates', id), clean);
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        throw new Error(
+          `Database "${FIRESTORE_DATABASE_ID}" chưa Publish bản firestore.rules mới cho edu_curriculum_templates. Vui lòng dán firestore.rules lên "${FIRESTORE_DATABASE_ID}" và bấm Publish.`
+        );
+      }
+      throw err;
+    }
   };
 
   const handleDeleteEduCurriculumTemplate = async (templateId: string) => {
-    await deleteDoc(doc(db, 'edu_curriculum_templates', templateId));
+    try {
+      await deleteDoc(doc(db, 'edu_curriculum_templates', templateId));
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        throw new Error(
+          `Database "${FIRESTORE_DATABASE_ID}" chưa Publish bản firestore.rules mới cho edu_curriculum_templates.`
+        );
+      }
+      throw err;
+    }
   };
 
   // ---------- Quản lý vai trò người dùng (7 cấp + phạm vi Cụm / Sion / Khu vực / Uni) ----------
@@ -6335,6 +6364,7 @@ export default function App() {
                 cmsProfiles={eduCmsProfiles}
                 topics={eduTopics}
                 curriculumTemplates={eduCurriculumTemplates}
+                templatesRulesMissing={eduTemplatesRulesMissing}
                 companies={effectiveCompanies}
                 areas={effectiveAreas}
                 members={allMembersRanked}
