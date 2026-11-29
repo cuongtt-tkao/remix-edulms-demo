@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
   BarChart3,
@@ -161,9 +161,61 @@ const RatingBadge: React.FC<{ rating: EduRatingResult }> = ({ rating }) => (
   </span>
 );
 
-function calcStagePercentText(count: number): string {
-  const pct = Math.round((count / 12) * 100);
-  return `${pct}%`;
+const AREA_BADGE_PALETTE = [
+  'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/70',
+  'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70',
+  'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70',
+  'bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/70',
+  'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/70',
+  'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70',
+];
+
+function getAreaBadgeClass(areaCode: string): string {
+  const clean = (areaCode || '').trim();
+  if (!clean) {
+    return 'bg-slate-50 text-slate-600 border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+  }
+  let hash = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
+  }
+  return AREA_BADGE_PALETTE[hash % AREA_BADGE_PALETTE.length];
+}
+
+const LEVEL_CELL_STYLES: Record<EduTrack, string> = {
+  TD_MOI:
+    'bg-amber-50/90 text-amber-800 border-amber-200/90 hover:bg-amber-100/80 dark:bg-amber-950/45 dark:text-amber-200 dark:border-amber-800/70 dark:hover:bg-amber-900/60',
+  TD_I:
+    'bg-sky-50/90 text-sky-800 border-sky-200/90 hover:bg-sky-100/80 dark:bg-sky-950/45 dark:text-sky-200 dark:border-sky-800/70 dark:hover:bg-sky-900/60',
+  TD_II:
+    'bg-emerald-50/90 text-emerald-800 border-emerald-200/90 hover:bg-emerald-100/80 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/70 dark:hover:bg-emerald-900/60',
+  NGV:
+    'bg-indigo-50/90 text-indigo-800 border-indigo-200/90 hover:bg-indigo-100/80 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800/70 dark:hover:bg-indigo-900/60',
+};
+
+const STAGE_CELL_STYLES: Record<LmsStageNumber, string> = {
+  1: 'bg-emerald-50 text-emerald-800 border-emerald-200/80 hover:bg-emerald-100/75 dark:bg-emerald-950/45 dark:text-emerald-200 dark:border-emerald-800/70',
+  2: 'bg-sky-50 text-sky-800 border-sky-200/80 hover:bg-sky-100/75 dark:bg-sky-950/45 dark:text-sky-200 dark:border-sky-800/70',
+  3: 'bg-violet-50 text-violet-800 border-violet-200/80 hover:bg-violet-100/75 dark:bg-violet-950/45 dark:text-violet-200 dark:border-violet-800/70',
+  4: 'bg-amber-50 text-amber-800 border-amber-200/80 hover:bg-amber-100/75 dark:bg-amber-950/45 dark:text-amber-200 dark:border-amber-800/70',
+  5: 'bg-teal-50 text-teal-800 border-teal-200/80 hover:bg-teal-100/75 dark:bg-teal-950/45 dark:text-teal-200 dark:border-teal-800/70',
+  6: 'bg-indigo-50 text-indigo-800 border-indigo-200/80 hover:bg-indigo-100/75 dark:bg-indigo-950/45 dark:text-indigo-200 dark:border-indigo-800/70',
+  7: 'bg-cyan-50 text-cyan-800 border-cyan-200/80 hover:bg-cyan-100/75 dark:bg-cyan-950/45 dark:text-cyan-200 dark:border-cyan-800/70',
+  8: 'bg-rose-50 text-rose-800 border-rose-200/80 hover:bg-rose-100/75 dark:bg-rose-950/45 dark:text-rose-200 dark:border-rose-800/70',
+  9: 'bg-lime-50 text-lime-800 border-lime-200/80 hover:bg-lime-100/75 dark:bg-lime-950/45 dark:text-lime-200 dark:border-lime-800/70',
+  10: 'bg-blue-50 text-blue-800 border-blue-200/80 hover:bg-blue-100/75 dark:bg-blue-950/45 dark:text-blue-200 dark:border-blue-800/70',
+  11: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200/80 hover:bg-fuchsia-100/75 dark:bg-fuchsia-950/45 dark:text-fuchsia-200 dark:border-fuchsia-800/70',
+  12: 'bg-orange-50 text-orange-800 border-orange-200/80 hover:bg-orange-100/75 dark:bg-orange-950/45 dark:text-orange-200 dark:border-orange-800/70',
+};
+
+function getDefaultRowStage(row: LmsManagementRow): LmsStageNumber {
+  for (let i = LMS_STAGE_NUMBERS.length - 1; i >= 0; i -= 1) {
+    const n = LMS_STAGE_NUMBERS[i];
+    if (row.stages[n]?.completed || row.stages[n]?.participated) {
+      return n;
+    }
+  }
+  return 1;
 }
 
 export const EduLmsPage: React.FC<EduLmsPageProps> = ({
@@ -192,7 +244,26 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
   const [levelFilter, setLevelFilter] = useState<'ALL' | EduTrack>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [savingRowKeys, setSavingRowKeys] = useState<Record<string, boolean>>({});
-  const [expandedMobileRowKeys, setExpandedMobileRowKeys] = useState<Record<string, boolean>>({});
+  const [rowStageSelection, setRowStageSelection] = useState<Record<string, LmsStageNumber>>({});
+  const [openLevelMenuRowKey, setOpenLevelMenuRowKey] = useState<string | null>(null);
+  const [openStageMenuRowKey, setOpenStageMenuRowKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRowStageSelection({});
+  }, [sheetStageFilter]);
+
+  useEffect(() => {
+    if (!openLevelMenuRowKey && !openStageMenuRowKey) return;
+    const handleOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest?.('[data-lms-popover]')) {
+        setOpenLevelMenuRowKey(null);
+        setOpenStageMenuRowKey(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [openLevelMenuRowKey, openStageMenuRowKey]);
 
   // Sheet 2 (Phân tích) streamlined view controls
   const [analyticsViewMode, setAnalyticsViewMode] = useState<'LEVEL' | 'AREA'>('LEVEL');
@@ -437,6 +508,85 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
       });
     } catch (err: any) {
       onShowNotification(`Lỗi lưu dấu tích GĐ ${stageNum}: ${err?.message || 'Vui lòng thử lại'}`);
+    } finally {
+      setSavingRowKeys((prev) => {
+        const next = { ...prev };
+        delete next[lockKey];
+        return next;
+      });
+    }
+  };
+
+  const handleChangeRowLevel = async (row: LmsManagementRow, nextLevel: EduTrack) => {
+    setOpenLevelMenuRowKey(null);
+    if (!currentUser || !canModifyRow(row) || row.level === nextLevel) return;
+    const lockKey = `${row.rowKey}_level`;
+    if (savingRowKeys[lockKey]) return;
+
+    setSavingRowKeys((prev) => ({ ...prev, [lockKey]: true }));
+    try {
+      const tasks: Promise<void>[] = [];
+      const nowIso = new Date().toISOString();
+
+      if (row.cmsProfileId && onSaveCmsProfile && currentUser.role !== 'MEMBER') {
+        const linkedCms = cmsProfiles.find((p) => p.id === row.cmsProfileId);
+        if (linkedCms && linkedCms.stage !== nextLevel && canModifyEduRecord(currentUser, linkedCms)) {
+          tasks.push(
+            onSaveCmsProfile(
+              {
+                fullName: linkedCms.fullName,
+                companyCode: linkedCms.companyCode,
+                areaCode: linkedCms.areaCode,
+                stage: nextLevel,
+                ngvName: nextLevel === 'NGV' ? linkedCms.fullName : linkedCms.ngvName || '',
+                specialty: linkedCms.specialty || '',
+                currentTopicId: linkedCms.currentTopicId,
+                currentTopicTitle: linkedCms.currentTopicTitle,
+                note: linkedCms.note || '',
+                ownerUid: linkedCms.ownerUid,
+                updatedBy: currentUser.fullName.slice(0, 100),
+                createdAt: linkedCms.createdAt,
+                updatedAt: nowIso,
+              },
+              linkedCms.id
+            )
+          );
+        }
+      }
+
+      row.allAssignments.forEach((a) => {
+        if (a.track !== nextLevel) {
+          tasks.push(
+            onSaveAssignment(
+              {
+                topicId: a.topicId,
+                track: nextLevel,
+                weekLabel: a.weekLabel,
+                topicTitle: a.topicTitle,
+                companyCode: a.companyCode,
+                areaCode: a.areaCode,
+                memberId: a.memberId,
+                cmsProfileId: a.cmsProfileId,
+                studentName: a.studentName,
+                assignedByUid: a.assignedByUid,
+                assignedByName: a.assignedByName,
+                status: a.status,
+                participated: a.participated,
+                completed: a.completed,
+                note: a.note || '',
+                createdAt: a.createdAt,
+                updatedAt: nowIso,
+              },
+              a.id
+            )
+          );
+        }
+      });
+
+      await Promise.all(tasks);
+      onShowNotification(`Đã đổi Level "${row.name}" sang ${EDU_TRACK_LABELS[nextLevel]}.`);
+    } catch (err: any) {
+      onShowNotification(`Lỗi đổi Level: ${err?.message || 'Thử lại sau'}`);
     } finally {
       setSavingRowKeys((prev) => {
         const next = { ...prev };
@@ -1100,12 +1250,12 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
       </div>
 
       {/* ===================================================================== */}
-      {/* TAB 1: SHEET 1 - QUẢN LÝ (Tiến độ 12 Giai đoạn GĐ 1..12)               */}
+      {/* TAB 1: SHEET 1 - QUẢN LÝ (Bố cục 7 cột theo mẫu + Tiến độ TG & HT)    */}
       {/* ===================================================================== */}
       {workspaceTab === 'MANAGEMENT' && (
         <div className="space-y-3">
-          {/* Clean Metadata Bar & Quick Actions */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:px-5 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          {/* Compact Action Strip */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:px-4 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
               <span className="font-bold text-slate-900 dark:text-white">
                 {sheetStageFilter === 'ALL'
@@ -1120,22 +1270,8 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                 </strong>
               </span>
               <span aria-hidden="true">·</span>
-              <span>
-                Tham gia:{' '}
-                <strong className="text-blue-700 dark:text-blue-300">
-                  {analyticsSummary.totalRow.participatedCount}/
-                  {analyticsSummary.totalRow.stageSlotsCount} (
-                  {formatEduPercent(analyticsSummary.totalRow.participatedRate)})
-                </strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                Hoàn thành:{' '}
-                <strong className="text-emerald-700 dark:text-emerald-300">
-                  {analyticsSummary.totalRow.completedCount}/
-                  {analyticsSummary.totalRow.stageSlotsCount} (
-                  {formatEduPercent(analyticsSummary.totalRow.completedRate)})
-                </strong>
+              <span className="text-slate-500 dark:text-slate-400">
+                Bấm trực tiếp ô GĐ, Tham gia, Hoàn thành hoặc Level để cập nhật
               </span>
             </div>
 
@@ -1211,8 +1347,8 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
             </div>
           </div>
 
-          {/* Main Management Table / List */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+          {/* Main Spreadsheet Container */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-xs">
             {isLoading ? (
               <div className="p-4 space-y-2.5">
                 {[1, 2, 3, 4].map((i) => (
@@ -1245,511 +1381,140 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
             ) : (
               <>
                 {/* ========================================================= */}
-                {/* MOBILE & TABLET COMPACT TABLE (< lg) — 3 COLUMNS + INLINE 12-STAGE ACCORDION */}
+                {/* MOBILE COMPACT VIEW (< md) — ZERO HORIZONTAL SCROLL       */}
                 {/* ========================================================= */}
-                <div className="lg:hidden">
-                  <table className="w-full table-fixed text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800 text-[11px]">
-                      <tr>
-                        <th className="py-2 pl-3 pr-1.5">Name · KV / Level</th>
-                        <th className="py-2 px-1 text-center w-[72px] whitespace-nowrap">
-                          {sheetStageFilter === 'ALL' ? 'Tham gia' : `TG GĐ ${sheetStageFilter}`}
-                        </th>
-                        <th className="py-2 pl-1 pr-2.5 text-center w-[76px] whitespace-nowrap">
-                          {sheetStageFilter === 'ALL' ? 'Hoàn thành' : `HT GĐ ${sheetStageFilter}`}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {managementRows.map((row, idx) => {
-                        const editable = canModifyRow(row);
-                        const isExpanded = Boolean(expandedMobileRowKeys[row.rowKey]);
-                        const activeStageNum =
-                          sheetStageFilter !== 'ALL' ? sheetStageFilter : null;
-                        const activeStageState = activeStageNum
-                          ? row.stages[activeStageNum]
-                          : null;
-                        const isSavingActive = activeStageNum
-                          ? Boolean(savingRowKeys[`${row.rowKey}_gd${activeStageNum}`])
-                          : false;
+                <div className="md:hidden">
+                  {/* Soft Dual Progress Header Bar */}
+                  <div className="grid grid-cols-2 border-b border-slate-200/80 dark:border-slate-800 text-xs font-extrabold tabular-nums">
+                    <div className="bg-blue-50/90 dark:bg-blue-950/45 px-3 py-2 text-center border-r border-slate-200/70 dark:border-slate-800">
+                      <div className="text-blue-800 dark:text-blue-200">
+                        Tham gia: {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                      </div>
+                      <div className="text-[10px] font-semibold text-blue-600/90 dark:text-blue-300/85">
+                        {analyticsSummary.totalRow.participatedCount}/
+                        {analyticsSummary.totalRow.stageSlotsCount} lượt
+                      </div>
+                    </div>
+                    <div className="bg-emerald-50/90 dark:bg-emerald-950/45 px-3 py-2 text-center">
+                      <div className="text-emerald-800 dark:text-emerald-200">
+                        Hoàn thành: {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                      </div>
+                      <div className="text-[10px] font-semibold text-emerald-600/90 dark:text-emerald-300/85">
+                        {analyticsSummary.totalRow.completedCount}/
+                        {analyticsSummary.totalRow.stageSlotsCount} lượt
+                      </div>
+                    </div>
+                  </div>
 
-                        const toggleExpand = () => {
-                          setExpandedMobileRowKeys((prev) => ({
-                            ...prev,
-                            [row.rowKey]: !prev[row.rowKey],
-                          }));
-                        };
+                  {/* Mobile Soft Teal Strip */}
+                  <div className="bg-teal-50/85 dark:bg-teal-950/40 text-teal-900 dark:text-teal-100 border-b border-teal-200/70 dark:border-teal-900/60 px-3 py-1.5 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
+                    <span>DANH SÁCH LMS ({managementRows.length})</span>
+                    <span>
+                      {sheetStageFilter === 'ALL'
+                        ? 'GĐ hiện tại (1–12)'
+                        : getLmsStageWeekLabel(sheetStageFilter)}
+                    </span>
+                  </div>
 
-                        return (
-                          <React.Fragment key={row.rowKey}>
-                            <tr
-                              className={`transition-colors ${
-                                isExpanded
-                                  ? 'bg-blue-50/35 dark:bg-slate-800/50'
-                                  : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
-                              }`}
-                            >
-                              <td
-                                onClick={toggleExpand}
-                                className="py-2 pl-3 pr-1.5 align-middle cursor-pointer"
-                              >
-                                <div className="flex items-center gap-1 min-w-0">
-                                  {isExpanded ? (
-                                    <ChevronDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                                  ) : (
-                                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                  )}
-                                  <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
-                                    {idx + 1}.
-                                  </span>
-                                  <span className="font-bold text-[13px] leading-tight text-slate-900 dark:text-white truncate">
-                                    {row.name}
-                                  </span>
-                                </div>
-                                <div className="mt-0.5 pl-4 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
-                                  <span className="font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0">
-                                    {row.companyCode ? `${row.companyCode} · ` : ''}KV{' '}
-                                    {row.areaCode || '—'}
-                                  </span>
-                                  <span aria-hidden="true">·</span>
-                                  <span
-                                    className={`font-extrabold whitespace-nowrap shrink-0 ${
-                                      LEVEL_TEXT_STYLES[row.level]
-                                    }`}
-                                  >
-                                    {EDU_TRACK_LABELS[row.level]}
-                                  </span>
-                                  {row.note && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="truncate">{row.note}</span>
-                                    </>
-                                  )}
-                                </div>
-                              </td>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {managementRows.map((row, idx) => {
+                      const editable = canModifyRow(row);
+                      const activeStageNum: LmsStageNumber =
+                        rowStageSelection[row.rowKey] ??
+                        (sheetStageFilter !== 'ALL' ? sheetStageFilter : getDefaultRowStage(row));
+                      const stageState = row.stages[activeStageNum] || {
+                        participated: false,
+                        completed: false,
+                      };
+                      const savingStage = Boolean(
+                        savingRowKeys[`${row.rowKey}_gd${activeStageNum}`]
+                      );
+                      const savingLevel = Boolean(savingRowKeys[`${row.rowKey}_level`]);
+                      const isLevelOpen = openLevelMenuRowKey === row.rowKey;
+                      const isStageOpen = openStageMenuRowKey === row.rowKey;
+                      const openUpwards =
+                        idx >= managementRows.length - 2 && managementRows.length > 3;
 
-                              {activeStageNum && activeStageState ? (
-                                <>
-                                  <td className="py-1.5 px-1 text-center align-middle">
-                                    <button
-                                      type="button"
-                                      disabled={!editable || isSavingActive}
-                                      onClick={() =>
-                                        handleToggleRowStage(row, activeStageNum, 'participated')
-                                      }
-                                      aria-label={`Đánh dấu Tham gia GĐ ${activeStageNum} cho ${row.name}`}
-                                      aria-pressed={activeStageState.participated}
-                                      className="w-10 h-10 mx-auto inline-flex items-center justify-center rounded-lg hover:bg-blue-50/70 dark:hover:bg-slate-800/70 transition cursor-pointer disabled:opacity-50"
-                                    >
-                                      <span
-                                        className={`w-6 h-6 rounded-md border flex items-center justify-center transition ${
-                                          activeStageState.participated
-                                            ? 'bg-blue-600 border-blue-600 text-white shadow-2xs'
-                                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
-                                        }`}
-                                      >
-                                        {activeStageState.participated && (
-                                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                                        )}
-                                      </span>
-                                    </button>
-                                  </td>
-
-                                  <td className="py-1.5 pl-1 pr-2.5 text-center align-middle">
-                                    <button
-                                      type="button"
-                                      disabled={!editable || isSavingActive}
-                                      onClick={() =>
-                                        handleToggleRowStage(row, activeStageNum, 'completed')
-                                      }
-                                      aria-label={`Đánh dấu Hoàn thành GĐ ${activeStageNum} cho ${row.name}`}
-                                      aria-pressed={activeStageState.completed}
-                                      className="w-10 h-10 mx-auto inline-flex items-center justify-center rounded-lg hover:bg-emerald-50/70 dark:hover:bg-slate-800/70 transition cursor-pointer disabled:opacity-50"
-                                    >
-                                      <span
-                                        className={`w-6 h-6 rounded-md border flex items-center justify-center transition ${
-                                          activeStageState.completed
-                                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
-                                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
-                                        }`}
-                                      >
-                                        {activeStageState.completed && (
-                                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                                        )}
-                                      </span>
-                                    </button>
-                                  </td>
-                                </>
-                              ) : (
-                                <>
-                                  <td
-                                    onClick={toggleExpand}
-                                    className="py-2 px-1 text-center align-middle cursor-pointer"
-                                  >
-                                    <div className="font-mono font-black text-[12px] text-blue-700 dark:text-blue-300 tabular-nums leading-none">
-                                      {row.participatedStagesCount}/12
-                                    </div>
-                                    <div className="mt-1.5 w-12 mx-auto h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                      <div
-                                        className="h-full bg-blue-600 dark:bg-blue-400 rounded-full transition-all"
-                                        style={{
-                                          width: `${(row.participatedStagesCount / 12) * 100}%`,
-                                        }}
-                                      />
-                                    </div>
-                                  </td>
-
-                                  <td
-                                    onClick={toggleExpand}
-                                    className="py-2 pl-1 pr-2.5 text-center align-middle cursor-pointer"
-                                  >
-                                    <div className="font-mono font-black text-[12px] text-emerald-700 dark:text-emerald-300 tabular-nums leading-none">
-                                      {row.completedStagesCount}/12
-                                    </div>
-                                    <div className="mt-1.5 w-12 mx-auto h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                      <div
-                                        className="h-full bg-emerald-600 dark:bg-emerald-400 rounded-full transition-all"
-                                        style={{
-                                          width: `${(row.completedStagesCount / 12) * 100}%`,
-                                        }}
-                                      />
-                                    </div>
-                                  </td>
-                                </>
-                              )}
-                            </tr>
-
-                            {/* Inline Accordion: 12 Horizontal Stage Buttons (1..12) for TG & HT + Ghi chú */}
-                            {isExpanded && (
-                              <tr className="bg-slate-50/85 dark:bg-slate-800/45">
-                                <td colSpan={3} className="px-3 py-2.5 space-y-2.5">
-                                  {/* Tham gia 1..12 */}
-                                  <div className="space-y-1">
-                                    <div className="flex items-center justify-between text-[11px]">
-                                      <span className="font-extrabold text-blue-800 dark:text-blue-300">
-                                        Tiến độ Tham gia (GĐ 1–12)
-                                      </span>
-                                      <span className="font-mono font-black text-blue-700 dark:text-blue-300 tabular-nums">
-                                        {row.participatedStagesCount}/12 (
-                                        {calcStagePercentText(row.participatedStagesCount)})
-                                      </span>
-                                    </div>
-                                    <div className="grid grid-cols-12 gap-0.5">
-                                      {LMS_STAGE_NUMBERS.map((n) => {
-                                        const st = row.stages[n];
-                                        const savingCell = Boolean(
-                                          savingRowKeys[`${row.rowKey}_gd${n}`]
-                                        );
-                                        const isFocused = sheetStageFilter === n;
-                                        return (
-                                          <button
-                                            key={n}
-                                            type="button"
-                                            disabled={!editable || savingCell}
-                                            onClick={() =>
-                                              handleToggleRowStage(row, n, 'participated')
-                                            }
-                                            aria-label={`Tham gia GĐ ${n} cho ${row.name}`}
-                                            aria-pressed={st.participated}
-                                            className={`h-9 rounded-md border text-[11px] font-bold tabular-nums flex items-center justify-center transition cursor-pointer disabled:opacity-50 ${
-                                              st.participated
-                                                ? 'bg-blue-600 border-blue-600 text-white shadow-2xs'
-                                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                                            } ${
-                                              isFocused
-                                                ? 'ring-2 ring-blue-400/80 ring-offset-1 dark:ring-offset-slate-900'
-                                                : ''
-                                            }`}
-                                          >
-                                            {n}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-
-                                  {/* Hoàn thành 1..12 */}
-                                  <div className="space-y-1">
-                                    <div className="flex items-center justify-between text-[11px]">
-                                      <span className="font-extrabold text-emerald-800 dark:text-emerald-300">
-                                        Tiến độ Hoàn thành (GĐ 1–12)
-                                      </span>
-                                      <span className="font-mono font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
-                                        {row.completedStagesCount}/12 (
-                                        {calcStagePercentText(row.completedStagesCount)})
-                                      </span>
-                                    </div>
-                                    <div className="grid grid-cols-12 gap-0.5">
-                                      {LMS_STAGE_NUMBERS.map((n) => {
-                                        const st = row.stages[n];
-                                        const savingCell = Boolean(
-                                          savingRowKeys[`${row.rowKey}_gd${n}`]
-                                        );
-                                        const isFocused = sheetStageFilter === n;
-                                        return (
-                                          <button
-                                            key={n}
-                                            type="button"
-                                            disabled={!editable || savingCell}
-                                            onClick={() =>
-                                              handleToggleRowStage(row, n, 'completed')
-                                            }
-                                            aria-label={`Hoàn thành GĐ ${n} cho ${row.name}`}
-                                            aria-pressed={st.completed}
-                                            className={`h-9 rounded-md border text-[11px] font-bold tabular-nums flex items-center justify-center transition cursor-pointer disabled:opacity-50 ${
-                                              st.completed
-                                                ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
-                                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                                            } ${
-                                              isFocused
-                                                ? 'ring-2 ring-emerald-400/80 ring-offset-1 dark:ring-offset-slate-900'
-                                                : ''
-                                            }`}
-                                          >
-                                            {n}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-
-                                  {/* Ghi chú + Thao tác */}
-                                  <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2 text-[11px]">
-                                    <div className="min-w-0 text-slate-600 dark:text-slate-300 truncate">
-                                      <span className="font-bold text-slate-700 dark:text-slate-200">
-                                        Ghi chú:{' '}
-                                      </span>
-                                      {row.note ? row.note : 'Chưa có'}
-                                    </div>
-                                    {editable && (
-                                      <div className="inline-flex items-center gap-1.5 shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={() => openManualModal({ row })}
-                                          className="px-2.5 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 font-bold inline-flex items-center gap-1 cursor-pointer"
-                                        >
-                                          <Pencil className="w-3 h-3" />
-                                          <span>Sửa / Ghi chú</span>
-                                        </button>
-                                        {row.allAssignments.length > 0 && (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setConfirmDelete({
-                                                title:
-                                                  sheetStageFilter !== 'ALL' &&
-                                                  row.stages[sheetStageFilter]?.assignment
-                                                    ? `Xóa trạng thái ${getLmsStageWeekLabel(
-                                                        sheetStageFilter
-                                                      )} của "${row.name}"?`
-                                                    : `Xóa toàn bộ trạng thái 12 GĐ của "${row.name}"?`,
-                                                onConfirm: () => handleDeleteRowRecords(row),
-                                              })
-                                            }
-                                            className="w-8 h-8 rounded-lg border border-rose-200 dark:border-rose-800/70 bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center cursor-pointer"
-                                            aria-label={`Xóa bản ghi LMS của ${row.name}`}
-                                          >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                          </button>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* ========================================================= */}
-                {/* DESKTOP TABLE (>= lg) — 1-SCREEN VIEWPORT WITHOUT HORIZONTAL SCROLL */}
-                {/* ========================================================= */}
-                <div className="hidden lg:block">
-                  <table className="w-full table-fixed text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
-                      <tr>
-                        <th className="py-3 pl-4 pr-2 w-11">STT</th>
-                        <th className="py-3 px-2 w-[19%]">Name · KV · Level</th>
-                        <th className="py-3 px-2.5 w-[28%]">
-                          <div className="flex items-center justify-between gap-1">
-                            <span>Tiến độ Tham gia</span>
-                            <span className="text-[10px] font-semibold text-slate-400">
-                              GĐ 1–12
-                            </span>
-                          </div>
-                        </th>
-                        <th className="py-3 px-2.5 w-[28%]">
-                          <div className="flex items-center justify-between gap-1">
-                            <span>Tiến độ Hoàn thành</span>
-                            <span className="text-[10px] font-semibold text-slate-400">
-                              GĐ 1–12
-                            </span>
-                          </div>
-                        </th>
-                        <th className="py-3 px-2.5 w-[15%]">Ghi chú</th>
-                        <th className="py-3 pl-2 pr-4 text-right w-16">Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {managementRows.map((row, idx) => {
-                        const editable = canModifyRow(row);
-                        return (
-                          <tr
-                            key={row.rowKey}
-                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition"
-                          >
-                            <td className="py-2.5 pl-4 pr-2 font-mono text-slate-400 tabular-nums align-middle">
-                              {idx + 1}
-                            </td>
-
-                            <td className="py-2.5 px-2 align-middle min-w-0">
-                              <div className="font-extrabold text-slate-900 dark:text-white truncate">
+                      return (
+                        <div key={row.rowKey} className="p-2.5 space-y-2 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
+                                {idx + 1}.
+                              </span>
+                              <span className="font-bold text-[13px] text-slate-900 dark:text-white truncate">
                                 {row.name}
-                              </div>
-                              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] min-w-0">
-                                <span className="font-bold text-blue-700 dark:text-blue-300 truncate">
-                                  {row.companyCode ? `${row.companyCode} · ` : ''}KV{' '}
-                                  {row.areaCode || '—'}
-                                </span>
-                                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
-                                  ·
-                                </span>
+                              </span>
+                              {row.note && (
                                 <span
-                                  className={`font-black whitespace-nowrap shrink-0 ${
-                                    LEVEL_TEXT_STYLES[row.level]
-                                  }`}
+                                  title={row.note}
+                                  className="text-[10px] font-semibold text-slate-400 truncate max-w-[90px]"
                                 >
-                                  {EDU_TRACK_LABELS[row.level]}
+                                  · {row.note}
                                 </span>
-                                {row.source === 'MANUAL' && (
-                                  <span className="text-[10px] text-slate-400 shrink-0">
-                                    (TC)
-                                  </span>
-                                )}
-                              </div>
-                            </td>
+                              )}
+                            </div>
 
-                            {/* Tiến độ Tham gia: 12 nút số 1..12 chạy ngang */}
-                            <td className="py-2 px-2.5 align-middle">
-                              <div className="flex items-center justify-between gap-2 mb-1 text-[11px] tabular-nums">
-                                <span className="font-mono font-black text-blue-700 dark:text-blue-300">
-                                  {row.participatedStagesCount}/12
-                                </span>
-                                <span className="font-mono font-semibold text-slate-400">
-                                  {calcStagePercentText(row.participatedStagesCount)}
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-12 gap-0.5">
-                                {LMS_STAGE_NUMBERS.map((n) => {
-                                  const st = row.stages[n];
-                                  const savingCell = Boolean(
-                                    savingRowKeys[`${row.rowKey}_gd${n}`]
-                                  );
-                                  const isFocused = sheetStageFilter === n;
-                                  return (
-                                    <button
-                                      key={n}
-                                      type="button"
-                                      disabled={!editable || savingCell}
-                                      onClick={() =>
-                                        handleToggleRowStage(row, n, 'participated')
-                                      }
-                                      title={`Tham gia GĐ ${n}${st.participated ? ' (Đã tick)' : ''}`}
-                                      aria-label={`Tham gia GĐ ${n} cho ${row.name}`}
-                                      aria-pressed={st.participated}
-                                      className={`h-6.5 rounded border text-[10px] font-bold tabular-nums flex items-center justify-center transition cursor-pointer disabled:opacity-50 ${
-                                        st.participated
-                                          ? 'bg-blue-600 border-blue-600 text-white shadow-2xs hover:bg-blue-700'
-                                          : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
-                                      } ${
-                                        isFocused
-                                          ? 'ring-2 ring-blue-400/80 ring-offset-1 dark:ring-offset-slate-900'
-                                          : ''
-                                      }`}
-                                    >
-                                      {n}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </td>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap tabular-nums ${getAreaBadgeClass(
+                                  row.areaCode
+                                )}`}
+                              >
+                                {row.areaCode || '—'}
+                              </span>
 
-                            {/* Tiến độ Hoàn thành: 12 nút số 1..12 chạy ngang */}
-                            <td className="py-2 px-2.5 align-middle">
-                              <div className="flex items-center justify-between gap-2 mb-1 text-[11px] tabular-nums">
-                                <span className="font-mono font-black text-emerald-700 dark:text-emerald-300">
-                                  {row.completedStagesCount}/12
-                                </span>
-                                <span className="font-mono font-semibold text-slate-400">
-                                  {calcStagePercentText(row.completedStagesCount)}
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-12 gap-0.5">
-                                {LMS_STAGE_NUMBERS.map((n) => {
-                                  const st = row.stages[n];
-                                  const savingCell = Boolean(
-                                    savingRowKeys[`${row.rowKey}_gd${n}`]
-                                  );
-                                  const isFocused = sheetStageFilter === n;
-                                  return (
-                                    <button
-                                      key={n}
-                                      type="button"
-                                      disabled={!editable || savingCell}
-                                      onClick={() =>
-                                        handleToggleRowStage(row, n, 'completed')
-                                      }
-                                      title={`Hoàn thành GĐ ${n}${st.completed ? ' (Đã tick)' : ''}`}
-                                      aria-label={`Hoàn thành GĐ ${n} cho ${row.name}`}
-                                      aria-pressed={st.completed}
-                                      className={`h-6.5 rounded border text-[10px] font-bold tabular-nums flex items-center justify-center transition cursor-pointer disabled:opacity-50 ${
-                                        st.completed
-                                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs hover:bg-emerald-700'
-                                          : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
-                                      } ${
-                                        isFocused
-                                          ? 'ring-2 ring-emerald-400/80 ring-offset-1 dark:ring-offset-slate-900'
-                                          : ''
-                                      }`}
-                                    >
-                                      {n}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </td>
-
-                            {/* Ghi chú */}
-                            <td className="py-2.5 px-2.5 text-slate-500 dark:text-slate-400 align-middle min-w-0">
-                              {editable ? (
+                              <div data-lms-popover className="relative">
                                 <button
                                   type="button"
-                                  onClick={() => openManualModal({ row })}
-                                  title={row.note || 'Bấm để thêm ghi chú'}
-                                  className="w-full text-left truncate hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer"
+                                  disabled={!editable || savingLevel}
+                                  onClick={() => {
+                                    if (!editable) return;
+                                    setOpenStageMenuRowKey(null);
+                                    setOpenLevelMenuRowKey((cur) =>
+                                      cur === row.rowKey ? null : row.rowKey
+                                    );
+                                  }}
+                                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold inline-flex items-center gap-0.5 whitespace-nowrap ${
+                                    LEVEL_CELL_STYLES[row.level]
+                                  } ${editable ? 'cursor-pointer' : 'cursor-default'}`}
                                 >
-                                  {row.note || '—'}
+                                  <span>{EDU_TRACK_LABELS[row.level]}</span>
+                                  {editable && <ChevronDown className="w-2.5 h-2.5 opacity-65" />}
                                 </button>
-                              ) : (
-                                <span className="block truncate" title={row.note || ''}>
-                                  {row.note || '—'}
-                                </span>
-                              )}
-                            </td>
 
-                            {/* Thao tác */}
-                            <td className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap align-middle">
+                                {isLevelOpen && (
+                                  <div
+                                    className={`absolute right-0 ${
+                                      openUpwards ? 'bottom-full mb-1' : 'top-full mt-1'
+                                    } z-30 w-28 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1`}
+                                  >
+                                    {EDU_TRACK_ORDER.map((lv) => (
+                                      <button
+                                        key={lv}
+                                        type="button"
+                                        onClick={() => handleChangeRowLevel(row, lv)}
+                                        className={`w-full px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
+                                          row.level === lv
+                                            ? 'text-blue-700 dark:text-blue-300'
+                                            : 'text-slate-700 dark:text-slate-200'
+                                        }`}
+                                      >
+                                        <span>{EDU_TRACK_LABELS[lv]}</span>
+                                        {row.level === lv && <Check className="w-3 h-3" />}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
                               {editable && (
-                                <div className="inline-flex items-center gap-0.5">
+                                <>
                                   <button
                                     type="button"
                                     onClick={() => openManualModal({ row })}
-                                    className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
-                                    title="Chỉnh sửa 12 GĐ / Ghi chú"
+                                    className="p-1 rounded-lg text-slate-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    aria-label={`Sửa ${row.name}`}
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -1768,14 +1533,513 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                           onConfirm: () => handleDeleteRowRecords(row),
                                         })
                                       }
-                                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
-                                      title="Xóa bản ghi"
+                                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
+                                      aria-label={`Xóa ${row.name}`}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
                                   )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-12 gap-1.5">
+                            <div data-lms-popover className="col-span-3 relative">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenLevelMenuRowKey(null);
+                                  setOpenStageMenuRowKey((cur) =>
+                                    cur === row.rowKey ? null : row.rowKey
+                                  );
+                                }}
+                                className={`w-full h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer tabular-nums ${
+                                  STAGE_CELL_STYLES[activeStageNum]
+                                }`}
+                              >
+                                <span>GĐ {activeStageNum}</span>
+                                <ChevronDown className="w-3 h-3 opacity-65 shrink-0" />
+                              </button>
+
+                              {isStageOpen && (
+                                <div
+                                  className={`absolute left-0 ${
+                                    openUpwards ? 'bottom-full mb-1' : 'top-full mt-1'
+                                  } z-30 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-2`}
+                                >
+                                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 flex items-center justify-between">
+                                    <span>Chọn Giai đoạn (1–12)</span>
+                                    <span className="tabular-nums">
+                                      HT {row.completedStagesCount}/12
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-4 gap-1">
+                                    {LMS_STAGE_NUMBERS.map((n) => {
+                                      const st = row.stages[n];
+                                      const isSelected = activeStageNum === n;
+                                      return (
+                                        <button
+                                          key={n}
+                                          type="button"
+                                          onClick={() => {
+                                            setRowStageSelection((prev) => ({
+                                              ...prev,
+                                              [row.rowKey]: n,
+                                            }));
+                                            setOpenStageMenuRowKey(null);
+                                          }}
+                                          className={`h-8 rounded-md text-[11px] font-bold border tabular-nums cursor-pointer transition ${
+                                            st.completed
+                                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                                              : st.participated
+                                              ? 'bg-blue-600 border-blue-600 text-white'
+                                              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                                          } ${
+                                            isSelected
+                                              ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900'
+                                              : ''
+                                          }`}
+                                        >
+                                          {n}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
                               )}
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={!editable || savingStage}
+                              onClick={() =>
+                                handleToggleRowStage(row, activeStageNum, 'participated')
+                              }
+                              aria-pressed={stageState.participated}
+                              className={`col-span-4 h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
+                                stageState.participated
+                                  ? 'bg-blue-50 border-blue-200/90 text-blue-700 dark:bg-blue-950/60 dark:border-blue-800 dark:text-blue-300'
+                                  : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                              }`}
+                            >
+                              {stageState.participated && (
+                                <Check className="w-3 h-3 stroke-[2.75] shrink-0" />
+                              )}
+                              <span>{stageState.participated ? 'Tham dự' : 'Không tham dự'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={!editable || savingStage}
+                              onClick={() =>
+                                handleToggleRowStage(row, activeStageNum, 'completed')
+                              }
+                              aria-pressed={stageState.completed}
+                              className={`col-span-5 h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
+                                stageState.completed
+                                  ? 'bg-emerald-50 border-emerald-200/90 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
+                                  : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                              }`}
+                            >
+                              {stageState.completed && (
+                                <Check className="w-3 h-3 stroke-[2.75] shrink-0" />
+                              )}
+                              <span>
+                                {stageState.completed ? 'Hoàn thành' : 'Chưa hoàn thành'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* ========================================================= */}
+                {/* DESKTOP SPREADSHEET TABLE (>= md) — MODERN HARMONIZED SAAS */}
+                {/* ========================================================= */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      {/* Top Progress Row aligned over THAM GIA & HOÀN THÀNH */}
+                      <tr>
+                        <th
+                          colSpan={5}
+                          className="bg-slate-50/70 dark:bg-slate-800/50 px-3.5 py-2.5 text-left border-b border-r border-slate-200/80 dark:border-slate-800"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-extrabold tracking-wide text-slate-700 dark:text-slate-200 uppercase">
+                              BẢNG THEO DÕI TIẾN ĐỘ LMS
+                            </span>
+                            <span className="font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                              {analyticsSummary.totalRow.totalCount} nhân sự ·{' '}
+                              {sheetStageFilter === 'ALL'
+                                ? '12 Giai đoạn'
+                                : getLmsStageWeekLabel(sheetStageFilter)}
+                            </span>
+                          </div>
+                        </th>
+                        <th className="bg-blue-50/90 dark:bg-blue-950/45 py-2 px-3 text-center border-b border-r border-blue-200/70 dark:border-blue-900/60 tabular-nums">
+                          <div className="text-[13px] font-black text-blue-800 dark:text-blue-200 leading-tight">
+                            Tiến độ: {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                          </div>
+                          <div className="mt-1 flex items-center justify-center gap-2">
+                            <div className="w-16 h-1 rounded-full bg-blue-200/80 dark:bg-blue-900/70 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-blue-600 dark:bg-blue-400 transition-all"
+                                style={{
+                                  width: `${Math.min(
+                                    100,
+                                    analyticsSummary.totalRow.participatedRate ?? 0
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-semibold text-blue-700/85 dark:text-blue-300/85">
+                              {analyticsSummary.totalRow.participatedCount}/
+                              {analyticsSummary.totalRow.stageSlotsCount}
+                            </span>
+                          </div>
+                        </th>
+                        <th className="bg-emerald-50/90 dark:bg-emerald-950/45 py-2 px-3 text-center border-b border-emerald-200/70 dark:border-emerald-900/60 tabular-nums">
+                          <div className="text-[13px] font-black text-emerald-800 dark:text-emerald-200 leading-tight">
+                            Tiến độ: {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                          </div>
+                          <div className="mt-1 flex items-center justify-center gap-2">
+                            <div className="w-16 h-1 rounded-full bg-emerald-200/80 dark:bg-emerald-900/70 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all"
+                                style={{
+                                  width: `${Math.min(
+                                    100,
+                                    analyticsSummary.totalRow.completedRate ?? 0
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-semibold text-emerald-700/85 dark:text-emerald-300/85">
+                              {analyticsSummary.totalRow.completedCount}/
+                              {analyticsSummary.totalRow.stageSlotsCount}
+                            </span>
+                          </div>
+                        </th>
+                      </tr>
+
+                      {/* Main 7-Column Soft Teal Header Row */}
+                      <tr className="bg-teal-50/80 dark:bg-teal-950/35 text-teal-950 dark:text-teal-100 text-center font-extrabold border-b border-teal-200/70 dark:border-teal-900/60">
+                        <th className="w-12 py-2.5 px-2 border-r border-teal-200/60 dark:border-teal-900/50">
+                          STT
+                        </th>
+                        <th className="min-w-[200px] py-2.5 px-3 text-left border-r border-teal-200/60 dark:border-teal-900/50">
+                          HỌ TÊN
+                        </th>
+                        <th className="w-24 py-2.5 px-2 border-r border-teal-200/60 dark:border-teal-900/50">
+                          Khu vực
+                        </th>
+                        <th className="w-28 py-2.5 px-2 border-r border-teal-200/60 dark:border-teal-900/50">
+                          LEVER
+                        </th>
+                        <th className="w-22 py-2.5 px-2 border-r border-teal-200/60 dark:border-teal-900/50">
+                          GĐ
+                        </th>
+                        <th className="w-44 py-2.5 px-3 border-r border-teal-200/60 dark:border-teal-900/50 text-blue-900 dark:text-blue-200">
+                          THAM GIA
+                        </th>
+                        <th className="w-44 py-2.5 px-3 text-emerald-900 dark:text-emerald-200">
+                          HOÀN THÀNH
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {managementRows.map((row, idx) => {
+                        const editable = canModifyRow(row);
+                        const activeStageNum: LmsStageNumber =
+                          rowStageSelection[row.rowKey] ??
+                          (sheetStageFilter !== 'ALL' ? sheetStageFilter : getDefaultRowStage(row));
+                        const stageState = row.stages[activeStageNum] || {
+                          participated: false,
+                          completed: false,
+                        };
+                        const savingStage = Boolean(
+                          savingRowKeys[`${row.rowKey}_gd${activeStageNum}`]
+                        );
+                        const savingLevel = Boolean(savingRowKeys[`${row.rowKey}_level`]);
+                        const isLevelOpen = openLevelMenuRowKey === row.rowKey;
+                        const isStageOpen = openStageMenuRowKey === row.rowKey;
+                        const openUpwards =
+                          idx >= managementRows.length - 3 && managementRows.length > 4;
+
+                        return (
+                          <tr
+                            key={row.rowKey}
+                            className="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/85 dark:hover:bg-slate-800/35 transition-colors group"
+                          >
+                            {/* 1. STT */}
+                            <td className="py-1.5 px-2 text-center font-semibold text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-800/25 border-r border-slate-200/60 dark:border-slate-800/70 tabular-nums">
+                              {idx + 1}
+                            </td>
+
+                            {/* 2. HỌ TÊN + hover actions */}
+                            <td className="py-1.5 px-3 border-r border-slate-200/60 dark:border-slate-800/70">
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className="font-semibold text-[13px] text-slate-900 dark:text-white truncate"
+                                    title={
+                                      row.note
+                                        ? `${row.name} (${row.companyCode} · KV ${row.areaCode}) — ${row.note}`
+                                        : `${row.name} (${row.companyCode} · KV ${row.areaCode})`
+                                    }
+                                  >
+                                    {row.name}
+                                  </span>
+                                  {row.note && (
+                                    <span
+                                      title={row.note}
+                                      className="text-[10px] font-semibold text-slate-400 truncate max-w-[110px]"
+                                    >
+                                      · {row.note}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {editable && (
+                                  <div className="flex items-center gap-0.5 opacity-55 group-hover:opacity-100 transition-opacity shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => openManualModal({ row })}
+                                      className="p-1 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                                      title="Chỉnh sửa 12 GĐ / Ghi chú"
+                                      aria-label={`Chỉnh sửa ${row.name}`}
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                    {row.allAssignments.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmDelete({
+                                            title:
+                                              sheetStageFilter !== 'ALL' &&
+                                              row.stages[sheetStageFilter]?.assignment
+                                                ? `Xóa trạng thái ${getLmsStageWeekLabel(
+                                                    sheetStageFilter
+                                                  )} của "${row.name}"?`
+                                                : `Xóa toàn bộ trạng thái 12 GĐ của "${row.name}"?`,
+                                            onConfirm: () => handleDeleteRowRecords(row),
+                                          })
+                                        }
+                                        className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
+                                        title="Xóa bản ghi"
+                                        aria-label={`Xóa ${row.name}`}
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* 3. Khu vực */}
+                            <td className="py-1.5 px-2 text-center border-r border-slate-200/60 dark:border-slate-800/70">
+                              <span
+                                className={`inline-flex items-center justify-center min-w-[54px] px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap tabular-nums ${getAreaBadgeClass(
+                                  row.areaCode
+                                )}`}
+                                title={`${row.companyCode} · KV ${row.areaCode}`}
+                              >
+                                {row.areaCode || '—'}
+                              </span>
+                            </td>
+
+                            {/* 4. LEVER */}
+                            <td className="p-1.5 border-r border-slate-200/60 dark:border-slate-800/70 relative">
+                              <div data-lms-popover className="relative h-full">
+                                <button
+                                  type="button"
+                                  disabled={!editable || savingLevel}
+                                  onClick={() => {
+                                    if (!editable) return;
+                                    setOpenStageMenuRowKey(null);
+                                    setOpenLevelMenuRowKey((cur) =>
+                                      cur === row.rowKey ? null : row.rowKey
+                                    );
+                                  }}
+                                  className={`w-full h-7 px-2 rounded-lg border flex items-center justify-center gap-1 text-[11px] font-bold transition ${
+                                    LEVEL_CELL_STYLES[row.level]
+                                  } ${editable ? 'cursor-pointer' : 'cursor-default'}`}
+                                >
+                                  <span className="whitespace-nowrap">
+                                    {EDU_TRACK_LABELS[row.level]}
+                                  </span>
+                                  {editable && <ChevronDown className="w-3 h-3 opacity-65 shrink-0" />}
+                                </button>
+
+                                {isLevelOpen && (
+                                  <div
+                                    className={`absolute left-0 ${
+                                      openUpwards ? 'bottom-full mb-1' : 'top-full mt-1'
+                                    } z-30 w-28 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1 text-left`}
+                                  >
+                                    {EDU_TRACK_ORDER.map((lv) => (
+                                      <button
+                                        key={lv}
+                                        type="button"
+                                        onClick={() => handleChangeRowLevel(row, lv)}
+                                        className={`w-full px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
+                                          row.level === lv
+                                            ? 'text-blue-700 dark:text-blue-300'
+                                            : 'text-slate-700 dark:text-slate-200'
+                                        }`}
+                                      >
+                                        <span>{EDU_TRACK_LABELS[lv]}</span>
+                                        {row.level === lv && <Check className="w-3 h-3" />}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* 5. GĐ (1..12) */}
+                            <td className="p-1.5 border-r border-slate-200/60 dark:border-slate-800/70 relative">
+                              <div data-lms-popover className="relative h-full">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenLevelMenuRowKey(null);
+                                    setOpenStageMenuRowKey((cur) =>
+                                      cur === row.rowKey ? null : row.rowKey
+                                    );
+                                  }}
+                                  title={`GĐ ${activeStageNum} · Tham gia ${row.participatedStagesCount}/12 · Hoàn thành ${row.completedStagesCount}/12`}
+                                  className={`w-full h-7 px-2 rounded-lg border flex items-center justify-center gap-1 text-[11px] font-extrabold tabular-nums transition cursor-pointer ${
+                                    STAGE_CELL_STYLES[activeStageNum]
+                                  }`}
+                                >
+                                  <span>{activeStageNum}</span>
+                                  <ChevronDown className="w-3 h-3 opacity-65 shrink-0" />
+                                </button>
+
+                                {isStageOpen && (
+                                  <div
+                                    className={`absolute left-1/2 -translate-x-1/2 ${
+                                      openUpwards ? 'bottom-full mb-1' : 'top-full mt-1'
+                                    } z-30 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-2 text-left`}
+                                  >
+                                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 flex items-center justify-between">
+                                      <span>Chọn Giai đoạn</span>
+                                      <span className="tabular-nums">
+                                        TG {row.participatedStagesCount} · HT{' '}
+                                        {row.completedStagesCount}/12
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-4 gap-1">
+                                      {LMS_STAGE_NUMBERS.map((n) => {
+                                        const st = row.stages[n];
+                                        const isSelected = activeStageNum === n;
+                                        return (
+                                          <button
+                                            key={n}
+                                            type="button"
+                                            onClick={() => {
+                                              setRowStageSelection((prev) => ({
+                                                ...prev,
+                                                [row.rowKey]: n,
+                                              }));
+                                              setOpenStageMenuRowKey(null);
+                                            }}
+                                            className={`h-7 rounded-md text-[11px] font-bold border tabular-nums cursor-pointer transition ${
+                                              st.completed
+                                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                                : st.participated
+                                                ? 'bg-blue-600 border-blue-600 text-white'
+                                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400'
+                                            } ${
+                                              isSelected
+                                                ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900'
+                                                : ''
+                                            }`}
+                                          >
+                                            {n}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* 6. THAM GIA */}
+                            <td className="p-1.5 border-r border-slate-200/60 dark:border-slate-800/70">
+                              <button
+                                type="button"
+                                disabled={!editable || savingStage}
+                                onClick={() =>
+                                  handleToggleRowStage(row, activeStageNum, 'participated')
+                                }
+                                aria-label={`Tham gia GĐ ${activeStageNum} cho ${row.name}`}
+                                aria-pressed={stageState.participated}
+                                className={`w-full h-7 px-2.5 rounded-lg border flex items-center justify-between text-[11px] font-bold transition ${
+                                  stageState.participated
+                                    ? 'bg-blue-50 hover:bg-blue-100/80 border-blue-200/90 text-blue-700 dark:bg-blue-950/55 dark:hover:bg-blue-900/65 dark:border-blue-800/80 dark:text-blue-300'
+                                    : 'bg-slate-50/60 hover:bg-slate-100/80 border-slate-200/70 text-slate-400 dark:bg-slate-800/45 dark:hover:bg-slate-800 dark:border-slate-700/70 dark:text-slate-500'
+                                } ${editable ? 'cursor-pointer' : 'cursor-default opacity-80'}`}
+                              >
+                                <span className="flex-1 flex items-center justify-center gap-1">
+                                  {stageState.participated && (
+                                    <Check className="w-3 h-3 stroke-[2.75] shrink-0" />
+                                  )}
+                                  <span>
+                                    {stageState.participated ? 'Tham dự' : 'Không tham dự'}
+                                  </span>
+                                </span>
+                                <ChevronDown
+                                  className={`w-3 h-3 shrink-0 ${
+                                    stageState.participated
+                                      ? 'text-blue-600/80 dark:text-blue-400'
+                                      : 'text-slate-400/80'
+                                  }`}
+                                />
+                              </button>
+                            </td>
+
+                            {/* 7. HOÀN THÀNH */}
+                            <td className="p-1.5">
+                              <button
+                                type="button"
+                                disabled={!editable || savingStage}
+                                onClick={() =>
+                                  handleToggleRowStage(row, activeStageNum, 'completed')
+                                }
+                                aria-label={`Hoàn thành GĐ ${activeStageNum} cho ${row.name}`}
+                                aria-pressed={stageState.completed}
+                                className={`w-full h-7 px-2.5 rounded-lg border flex items-center justify-between text-[11px] font-bold transition ${
+                                  stageState.completed
+                                    ? 'bg-emerald-50 hover:bg-emerald-100/80 border-emerald-200/90 text-emerald-700 dark:bg-emerald-950/55 dark:hover:bg-emerald-900/65 dark:border-emerald-800/80 dark:text-emerald-300'
+                                    : 'bg-slate-50/60 hover:bg-slate-100/80 border-slate-200/70 text-slate-400 dark:bg-slate-800/45 dark:hover:bg-slate-800 dark:border-slate-700/70 dark:text-slate-500'
+                                } ${editable ? 'cursor-pointer' : 'cursor-default opacity-80'}`}
+                              >
+                                <span className="flex-1 flex items-center justify-center gap-1">
+                                  {stageState.completed && (
+                                    <Check className="w-3 h-3 stroke-[2.75] shrink-0" />
+                                  )}
+                                  <span>
+                                    {stageState.completed ? 'Hoàn thành' : 'Chưa hoàn thành'}
+                                  </span>
+                                </span>
+                                <ChevronDown
+                                  className={`w-3 h-3 shrink-0 ${
+                                    stageState.completed
+                                      ? 'text-emerald-600/80 dark:text-emerald-400'
+                                      : 'text-slate-400/80'
+                                  }`}
+                                />
+                              </button>
                             </td>
                           </tr>
                         );

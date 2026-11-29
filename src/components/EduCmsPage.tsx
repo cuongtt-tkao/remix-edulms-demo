@@ -82,18 +82,18 @@ type CmsAudienceGroup = 'td' | 'ntd';
 type AttendanceSlotKey = 'c1' | 'c2' | 'visit';
 
 const AREA_BADGE_PALETTE = [
-  'bg-blue-700 text-white border-blue-800 dark:bg-blue-600 dark:border-blue-500',
-  'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800',
-  'bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800',
-  'bg-teal-100 text-teal-800 border-teal-200 dark:bg-teal-950/70 dark:text-teal-200 dark:border-teal-800',
-  'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-200 dark:border-indigo-800',
-  'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-800',
+  'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/70',
+  'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70',
+  'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70',
+  'bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/70',
+  'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/70',
+  'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70',
 ];
 
 function getAreaBadgeClass(areaCode: string): string {
   const clean = (areaCode || '').trim();
   if (!clean) {
-    return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+    return 'bg-slate-50 text-slate-600 border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
   }
   let hash = 0;
   for (let i = 0; i < clean.length; i += 1) {
@@ -104,24 +104,24 @@ function getAreaBadgeClass(areaCode: string): string {
 
 const LEVEL_CELL_STYLES: Record<EduCmsStage, string> = {
   TD_MOI:
-    'bg-[#f5e6a3] text-slate-900 hover:bg-[#efe095] dark:bg-amber-900/55 dark:text-amber-100 dark:hover:bg-amber-900/75',
+    'bg-amber-50/90 text-amber-800 border-amber-200/90 hover:bg-amber-100/80 dark:bg-amber-950/45 dark:text-amber-200 dark:border-amber-800/70 dark:hover:bg-amber-900/60',
   TD_I:
-    'bg-[#cde8ff] text-sky-950 hover:bg-[#bddfff] dark:bg-sky-900/55 dark:text-sky-100 dark:hover:bg-sky-900/75',
+    'bg-sky-50/90 text-sky-800 border-sky-200/90 hover:bg-sky-100/80 dark:bg-sky-950/45 dark:text-sky-200 dark:border-sky-800/70 dark:hover:bg-sky-900/60',
   TD_II:
-    'bg-[#137333] text-white hover:bg-[#0f602a] dark:bg-emerald-700 dark:hover:bg-emerald-600',
+    'bg-emerald-50/90 text-emerald-800 border-emerald-200/90 hover:bg-emerald-100/80 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/70 dark:hover:bg-emerald-900/60',
   NGV:
-    'bg-[#3730a3] text-white hover:bg-[#312e81] dark:bg-indigo-700 dark:hover:bg-indigo-600',
+    'bg-indigo-50/90 text-indigo-800 border-indigo-200/90 hover:bg-indigo-100/80 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800/70 dark:hover:bg-indigo-900/60',
 };
 
 const LEVEL_BADGE_COMPACT: Record<EduCmsStage, string> = {
   TD_MOI:
-    'bg-[#f5e6a3] text-slate-900 border-amber-300 dark:bg-amber-900/60 dark:text-amber-100 dark:border-amber-700',
+    'bg-amber-50 text-amber-800 border-amber-200/90 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/70',
   TD_I:
-    'bg-[#cde8ff] text-sky-950 border-sky-300 dark:bg-sky-900/60 dark:text-sky-100 dark:border-sky-700',
+    'bg-sky-50 text-sky-800 border-sky-200/90 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/70',
   TD_II:
-    'bg-[#137333] text-white border-[#0f602a] dark:bg-emerald-700 dark:border-emerald-600',
+    'bg-emerald-50 text-emerald-800 border-emerald-200/90 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/70',
   NGV:
-    'bg-[#3730a3] text-white border-[#312e81] dark:bg-indigo-700 dark:border-indigo-600',
+    'bg-indigo-50 text-indigo-800 border-indigo-200/90 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800/70',
 };
 
 function getCurrentMonthKey(): string {
@@ -1343,16 +1343,16 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
       {/* ATTENDANCE WORKSPACE: TĐM – TĐ2  &  NTĐ                               */}
       {/* ===================================================================== */}
       {subTab !== 'TEMPLATES' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-slate-700 overflow-hidden shadow-xs">
-          {/* 2-Part Top Banner matching Spreadsheet Screenshot */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 border-b border-slate-300 dark:border-slate-700">
-            <div className="sm:col-span-5 bg-[#f7b178] dark:bg-amber-900/80 px-3 py-2 flex items-center justify-center text-center border-b sm:border-b-0 sm:border-r border-slate-300 dark:border-slate-700">
-              <span className="text-[13px] sm:text-sm font-black tracking-wide text-[#9e1b1b] dark:text-amber-100 uppercase">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-xs">
+          {/* Modernized 2-Part Top Banner */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 border-b border-slate-200/80 dark:border-slate-800">
+            <div className="sm:col-span-5 bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2.5 flex items-center justify-center text-center border-b sm:border-b-0 sm:border-r border-slate-200/80 dark:border-slate-800">
+              <span className="text-[13px] sm:text-sm font-black tracking-wide text-amber-900 dark:text-amber-200 uppercase">
                 ĐIỂM DANH CMS
               </span>
             </div>
-            <div className="sm:col-span-7 bg-[#2f80ed] dark:bg-blue-700 px-3 py-2 flex items-center justify-center text-center">
-              <span className="text-[13px] sm:text-sm font-black tracking-wide text-white uppercase tabular-nums">
+            <div className="sm:col-span-7 bg-gradient-to-r from-sky-50 to-indigo-50/90 dark:from-sky-950/40 dark:to-indigo-950/45 px-3 py-2.5 flex items-center justify-center text-center">
+              <span className="text-[13px] sm:text-sm font-black tracking-wide text-indigo-900 dark:text-indigo-200 uppercase tabular-nums">
                 THÁNG {selectedMonthNum} - DÀNH CHO{' '}
                 {subTab === 'NGV' ? 'NTĐ' : 'TĐM - TĐ2'}
               </span>
@@ -1380,8 +1380,8 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
             <>
               {/* MOBILE COMPACT VIEW (< md) — NO HORIZONTAL SCROLL */}
               <div className="md:hidden">
-                {/* Mobile Red Summary Strip */}
-                <div className="bg-[#8b0000] dark:bg-red-950 text-white px-3 py-1.5 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
+                {/* Mobile Soft Summary Strip */}
+                <div className="bg-rose-50/90 dark:bg-rose-950/45 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-3 py-2 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
                   <span>SL: {liveCounts.total}</span>
                   <div className="flex items-center gap-3">
                     <span>CĐ 1: {liveCounts.c1}</span>
@@ -1391,7 +1391,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                 </div>
 
                 {/* Topic Titles Bar on Mobile */}
-                <div className="bg-[#f3dfe6] dark:bg-rose-950/50 border-b border-slate-200 dark:border-slate-700 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-800 dark:text-rose-100">
+                <div className="bg-slate-50/90 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-200">
                   <div className="min-w-0 flex-1 truncate">
                     <strong>CĐ 1:</strong> {monthTopicRecords.subtitle1 || 'Chủ đề 1'}
                     <span className="mx-1.5 text-slate-400">·</span>
@@ -1401,7 +1401,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                     <button
                       type="button"
                       onClick={openMonthTopicsModal}
-                      className="p-1 rounded-md text-slate-700 dark:text-rose-200 hover:bg-white/60 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                      className="p-1 rounded-md text-slate-500 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 cursor-pointer shrink-0"
                       aria-label="Sửa tên 2 chủ đề tháng"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -1409,7 +1409,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                   )}
                 </div>
 
-                <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   {displayedProfiles.map((p, idx) => {
                     const canEdit = canModifyProfile(p);
                     const att = rowAttendanceMap.get(p.id);
@@ -1427,10 +1427,10 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                     );
 
                     return (
-                      <div key={p.id} className="p-2.5 space-y-2">
+                      <div key={p.id} className="p-2.5 space-y-2 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-[11px] font-extrabold text-[#c2410c] dark:text-amber-400 tabular-nums shrink-0">
+                            <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                               {idx + 1}.
                             </span>
                             <span className="font-bold text-[13px] text-slate-900 dark:text-white truncate">
@@ -1440,14 +1440,14 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
 
                           <div className="flex items-center gap-1 shrink-0">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${getAreaBadgeClass(
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap tabular-nums ${getAreaBadgeClass(
                                 p.areaCode
                               )}`}
                             >
                               {p.areaCode || '—'}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border whitespace-nowrap ${
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${
                                 LEVEL_BADGE_COMPACT[p.stage]
                               }`}
                             >
@@ -1458,7 +1458,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => openEditModal(p)}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
                                   aria-label={`Sửa ${p.fullName}`}
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
@@ -1471,7 +1471,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                       onConfirm: () => onDeleteCmsProfile(p.id),
                                     })
                                   }
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
                                   aria-label={`Xóa ${p.fullName}`}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1487,12 +1487,13 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                             disabled={!canEdit || savingC1 || !onSaveAssignment}
                             onClick={() => handleToggleAttendanceCell(p, 'c1')}
                             aria-pressed={isC1}
-                            className={`h-9 px-2 rounded-lg border text-[11px] font-extrabold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
+                            className={`h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
                               isC1
-                                ? 'bg-[#15803d] border-[#166534] text-white'
-                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
+                                : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                             }`}
                           >
+                            {isC1 && <Check className="w-3 h-3 stroke-[2.75] shrink-0" />}
                             <span>{isC1 ? 'CĐ1 · Tham dự' : 'CĐ 1'}</span>
                           </button>
 
@@ -1501,12 +1502,13 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                             disabled={!canEdit || savingC2 || !onSaveAssignment}
                             onClick={() => handleToggleAttendanceCell(p, 'c2')}
                             aria-pressed={isC2}
-                            className={`h-9 px-2 rounded-lg border text-[11px] font-extrabold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
+                            className={`h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
                               isC2
-                                ? 'bg-[#15803d] border-[#166534] text-white'
-                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
+                                : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                             }`}
                           >
+                            {isC2 && <Check className="w-3 h-3 stroke-[2.75] shrink-0" />}
                             <span>{isC2 ? 'CĐ2 · Tham dự' : 'CĐ 2'}</span>
                           </button>
 
@@ -1515,10 +1517,10 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                             disabled={!canEdit || savingVisit || !onSaveAssignment}
                             onClick={() => handleToggleAttendanceCell(p, 'visit')}
                             aria-pressed={isVisited}
-                            className={`h-9 px-2 rounded-lg border text-[11px] font-extrabold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
+                            className={`h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
                               isVisited
-                                ? 'bg-[#1d4ed8] border-[#1e40af] text-white'
-                                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                ? 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/60 dark:border-blue-800 dark:text-blue-300'
+                                : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                             }`}
                           >
                             <span>{isVisited ? 'Thăm: O' : 'Thăm viếng'}</span>
@@ -1530,30 +1532,30 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                 </div>
               </div>
 
-              {/* DESKTOP SPREADSHEET TABLE (>= md) — EXACTLY MATCHES SCREENSHOT */}
+              {/* DESKTOP SPREADSHEET TABLE (>= md) — MODERN HARMONIZED SAAS PALETTE */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     {/* Column Header Row */}
-                    <tr className="text-center font-extrabold">
-                      <th className="w-12 py-2.5 px-2 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
+                    <tr className="text-center font-bold border-b border-slate-200/80 dark:border-slate-800">
+                      <th className="w-12 py-2.5 px-2 bg-slate-50/95 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-r border-slate-200/70 dark:border-slate-800">
                         STT
                       </th>
-                      <th className="min-w-[200px] py-2.5 px-3 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
+                      <th className="min-w-[200px] py-2.5 px-3 text-left bg-slate-50/95 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-r border-slate-200/70 dark:border-slate-800">
                         HỌ TÊN
                       </th>
-                      <th className="w-24 py-2.5 px-2 bg-[#45bfc6] dark:bg-cyan-800 text-white border-r border-slate-300 dark:border-slate-700">
+                      <th className="w-24 py-2.5 px-2 bg-slate-50/95 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-r border-slate-200/70 dark:border-slate-800">
                         Khu vực
                       </th>
-                      <th className="w-24 py-2.5 px-2 bg-[#0b1fd6] dark:bg-indigo-800 text-white border-r border-slate-300 dark:border-slate-700">
+                      <th className="w-28 py-2.5 px-2 bg-indigo-50/65 dark:bg-indigo-950/35 text-indigo-900 dark:text-indigo-200 border-r border-slate-200/70 dark:border-slate-800">
                         LEVER
                       </th>
-                      <th className="w-40 py-1.5 px-2 bg-[#f3dfe6] dark:bg-rose-950/60 text-slate-900 dark:text-rose-100 border-r border-slate-300 dark:border-slate-700">
+                      <th className="w-40 py-2 px-2.5 bg-rose-50/65 dark:bg-rose-950/30 text-rose-950 dark:text-rose-100 border-r border-slate-200/70 dark:border-slate-800">
                         <div className="flex items-center justify-center gap-1">
                           <div className="leading-tight">
                             <div className="font-extrabold">Chủ đề 1</div>
                             {monthTopicRecords.subtitle1 && (
-                              <div className="text-[11px] font-bold text-slate-700 dark:text-rose-200 line-clamp-2">
+                              <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 line-clamp-2 mt-0.5">
                                 {monthTopicRecords.subtitle1}
                               </div>
                             )}
@@ -1563,19 +1565,19 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                               type="button"
                               onClick={openMonthTopicsModal}
                               title="Đổi tên Chủ đề 1"
-                              className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-white/60 dark:text-rose-300 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                              className="p-1 rounded-md text-rose-500 hover:text-rose-900 hover:bg-white/80 dark:text-rose-300 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                             >
                               <Pencil className="w-3 h-3" />
                             </button>
                           )}
                         </div>
                       </th>
-                      <th className="w-40 py-1.5 px-2 bg-[#f3dfe6] dark:bg-rose-950/60 text-slate-900 dark:text-rose-100 border-r border-slate-300 dark:border-slate-700">
+                      <th className="w-40 py-2 px-2.5 bg-rose-50/65 dark:bg-rose-950/30 text-rose-950 dark:text-rose-100 border-r border-slate-200/70 dark:border-slate-800">
                         <div className="flex items-center justify-center gap-1">
                           <div className="leading-tight">
                             <div className="font-extrabold">Chủ đề 2</div>
                             {monthTopicRecords.subtitle2 && (
-                              <div className="text-[11px] font-bold text-slate-700 dark:text-rose-200 line-clamp-2">
+                              <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 line-clamp-2 mt-0.5">
                                 {monthTopicRecords.subtitle2}
                               </div>
                             )}
@@ -1585,35 +1587,37 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                               type="button"
                               onClick={openMonthTopicsModal}
                               title="Đổi tên Chủ đề 2"
-                              className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-white/60 dark:text-rose-300 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                              className="p-1 rounded-md text-rose-500 hover:text-rose-900 hover:bg-white/80 dark:text-rose-300 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                             >
                               <Pencil className="w-3 h-3" />
                             </button>
                           )}
                         </div>
                       </th>
-                      <th className="w-32 py-2.5 px-2 bg-[#fff100] dark:bg-amber-400 text-slate-950 font-black">
+                      <th className="w-32 py-2.5 px-2 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 font-extrabold">
                         THĂM VIẾNG
                       </th>
                     </tr>
 
-                    {/* Live Red Counter Summary Bar */}
-                    <tr className="bg-[#8e0000] dark:bg-red-950 text-white text-xs font-extrabold tabular-nums border-y border-slate-300 dark:border-slate-700">
-                      <th className="py-1 px-2 text-center border-r border-red-800/70">
+                    {/* Live Soft Rose Counter Summary Bar */}
+                    <tr className="bg-rose-50/85 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 text-xs font-extrabold tabular-nums border-b border-rose-200/70 dark:border-rose-900/60">
+                      <th className="py-1.5 px-2 text-center border-r border-rose-200/60 dark:border-rose-900/50">
                         {liveCounts.total}
                       </th>
-                      <th className="py-1 px-3 text-left text-[11px] font-bold text-red-100 border-r border-red-800/70">
+                      <th className="py-1.5 px-3 text-left text-[11px] font-bold text-rose-700 dark:text-rose-300 border-r border-rose-200/60 dark:border-rose-900/50">
                         Tổng: {liveCounts.total} nhân sự
                       </th>
-                      <th className="py-1 px-2 border-r border-red-800/70" />
-                      <th className="py-1 px-2 border-r border-red-800/70" />
-                      <th className="py-1 px-2 text-center border-r border-red-800/70">
+                      <th className="py-1.5 px-2 border-r border-rose-200/60 dark:border-rose-900/50" />
+                      <th className="py-1.5 px-2 border-r border-rose-200/60 dark:border-rose-900/50" />
+                      <th className="py-1.5 px-2 text-center text-emerald-700 dark:text-emerald-300 border-r border-rose-200/60 dark:border-rose-900/50">
                         {liveCounts.c1}
                       </th>
-                      <th className="py-1 px-2 text-center border-r border-red-800/70">
+                      <th className="py-1.5 px-2 text-center text-emerald-700 dark:text-emerald-300 border-r border-rose-200/60 dark:border-rose-900/50">
                         {liveCounts.c2}
                       </th>
-                      <th className="py-1 px-2 text-center">{liveCounts.visit}</th>
+                      <th className="py-1.5 px-2 text-center text-blue-700 dark:text-blue-300">
+                        {liveCounts.visit}
+                      </th>
                     </tr>
                   </thead>
 
@@ -1638,15 +1642,15 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                       return (
                         <tr
                           key={p.id}
-                          className="border-b border-slate-300 dark:border-slate-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors group"
+                          className="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/85 dark:hover:bg-slate-800/35 transition-colors group"
                         >
                           {/* STT */}
-                          <td className="py-1.5 px-2 text-center font-extrabold text-[#c2410c] dark:text-amber-400 bg-emerald-50/60 dark:bg-slate-800/50 border-r border-slate-300 dark:border-slate-700 tabular-nums">
+                          <td className="py-1.5 px-2 text-center font-semibold text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-800/25 border-r border-slate-200/60 dark:border-slate-800/70 tabular-nums">
                             {idx + 1}
                           </td>
 
                           {/* HỌ TÊN + hover/touch action buttons */}
-                          <td className="py-1.5 px-3 border-r border-slate-300 dark:border-slate-700">
+                          <td className="py-1.5 px-3 border-r border-slate-200/60 dark:border-slate-800/70">
                             <div className="flex items-center justify-between gap-2 min-w-0">
                               <span
                                 className="font-semibold text-[13px] text-slate-900 dark:text-white truncate"
@@ -1660,11 +1664,11 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                               </span>
 
                               {canEdit && (
-                                <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity shrink-0">
+                                <div className="flex items-center gap-0.5 opacity-55 group-hover:opacity-100 transition-opacity shrink-0">
                                   <button
                                     type="button"
                                     onClick={() => openEditModal(p)}
-                                    className="p-1 rounded text-slate-500 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    className="p-1 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
                                     title="Chỉnh sửa hồ sơ"
                                     aria-label={`Chỉnh sửa ${p.fullName}`}
                                   >
@@ -1678,7 +1682,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                         onConfirm: () => onDeleteCmsProfile(p.id),
                                       })
                                     }
-                                    className="p-1 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
                                     title="Xóa hồ sơ"
                                     aria-label={`Xóa ${p.fullName}`}
                                   >
@@ -1690,9 +1694,9 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           </td>
 
                           {/* Khu vực */}
-                          <td className="py-1 px-2 text-center border-r border-slate-300 dark:border-slate-700">
+                          <td className="py-1.5 px-2 text-center border-r border-slate-200/60 dark:border-slate-800/70">
                             <span
-                              className={`inline-flex items-center justify-center min-w-[54px] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border whitespace-nowrap tabular-nums ${getAreaBadgeClass(
+                              className={`inline-flex items-center justify-center min-w-[54px] px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap tabular-nums ${getAreaBadgeClass(
                                 p.areaCode
                               )}`}
                               title={`${p.companyCode} · KV ${p.areaCode}`}
@@ -1701,8 +1705,8 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                             </span>
                           </td>
 
-                          {/* LEVER (interactive dropdown when editable) */}
-                          <td className="p-0 border-r border-slate-300 dark:border-slate-700 relative">
+                          {/* LEVER (soft rounded inner chip dropdown) */}
+                          <td className="p-1.5 border-r border-slate-200/60 dark:border-slate-800/70 relative">
                             <div
                               ref={isLevelOpen ? levelMenuRef : null}
                               className="relative h-full"
@@ -1714,18 +1718,18 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                   canEdit &&
                                   setOpenLevelMenuProfileId((cur) => (cur === p.id ? null : p.id))
                                 }
-                                className={`w-full h-9 px-2 flex items-center justify-center gap-1 text-[11px] font-extrabold transition ${
+                                className={`w-full h-7 px-2 rounded-lg border flex items-center justify-center gap-1 text-[11px] font-bold transition ${
                                   LEVEL_CELL_STYLES[p.stage]
                                 } ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}
                               >
                                 <span className="whitespace-nowrap">
                                   {EDU_CMS_STAGE_LABELS[p.stage]}
                                 </span>
-                                {canEdit && <ChevronDown className="w-3 h-3 opacity-70 shrink-0" />}
+                                {canEdit && <ChevronDown className="w-3 h-3 opacity-65 shrink-0" />}
                               </button>
 
                               {isLevelOpen && (
-                                <div className="absolute left-0 top-full mt-0.5 z-30 w-28 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1 text-left">
+                                <div className="absolute left-0 top-full mt-1 z-30 w-28 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1 text-left">
                                   {(['TD_MOI', 'TD_I', 'TD_II', 'NGV'] as EduCmsStage[]).map(
                                     (st) => (
                                       <button
@@ -1749,75 +1753,77 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           </td>
 
                           {/* Chủ đề 1 */}
-                          <td className="p-0 border-r border-slate-300 dark:border-slate-700">
+                          <td className="p-1.5 border-r border-slate-200/60 dark:border-slate-800/70">
                             <button
                               type="button"
                               disabled={!canEdit || savingC1 || !onSaveAssignment}
                               onClick={() => handleToggleAttendanceCell(p, 'c1')}
                               aria-label={`Chủ đề 1 (${monthTopicRecords.display1}) - ${p.fullName}`}
                               aria-pressed={isC1}
-                              className={`w-full h-9 px-2.5 flex items-center justify-between text-[11px] font-extrabold transition ${
+                              className={`w-full h-7 px-2.5 rounded-lg border flex items-center justify-between text-[11px] font-bold transition ${
                                 isC1
-                                  ? 'bg-[#15803d] hover:bg-[#166534] text-white'
-                                  : 'bg-white dark:bg-slate-900 hover:bg-emerald-50/60 dark:hover:bg-slate-800 text-slate-400'
+                                  ? 'bg-emerald-50 hover:bg-emerald-100/80 border-emerald-200/90 text-emerald-700 dark:bg-emerald-950/55 dark:hover:bg-emerald-900/65 dark:border-emerald-800/80 dark:text-emerald-300'
+                                  : 'bg-slate-50/60 hover:bg-slate-100/80 border-slate-200/70 text-slate-400 dark:bg-slate-800/45 dark:hover:bg-slate-800 dark:border-slate-700/70 dark:text-slate-500'
                               } ${
                                 canEdit && onSaveAssignment
                                   ? 'cursor-pointer'
                                   : 'cursor-default opacity-80'
                               }`}
                             >
-                              <span className="flex-1 text-center">
-                                {isC1 ? 'Tham dự' : ''}
+                              <span className="flex-1 flex items-center justify-center gap-1">
+                                {isC1 && <Check className="w-3 h-3 stroke-[2.75] shrink-0" />}
+                                <span>{isC1 ? 'Tham dự' : '—'}</span>
                               </span>
                               <ChevronDown
                                 className={`w-3 h-3 shrink-0 ${
-                                  isC1 ? 'text-white/90' : 'text-slate-400'
+                                  isC1 ? 'text-emerald-600/80 dark:text-emerald-400' : 'text-slate-400/80'
                                 }`}
                               />
                             </button>
                           </td>
 
                           {/* Chủ đề 2 */}
-                          <td className="p-0 border-r border-slate-300 dark:border-slate-700">
+                          <td className="p-1.5 border-r border-slate-200/60 dark:border-slate-800/70">
                             <button
                               type="button"
                               disabled={!canEdit || savingC2 || !onSaveAssignment}
                               onClick={() => handleToggleAttendanceCell(p, 'c2')}
                               aria-label={`Chủ đề 2 (${monthTopicRecords.display2}) - ${p.fullName}`}
                               aria-pressed={isC2}
-                              className={`w-full h-9 px-2.5 flex items-center justify-between text-[11px] font-extrabold transition ${
+                              className={`w-full h-7 px-2.5 rounded-lg border flex items-center justify-between text-[11px] font-bold transition ${
                                 isC2
-                                  ? 'bg-[#15803d] hover:bg-[#166534] text-white'
-                                  : 'bg-white dark:bg-slate-900 hover:bg-emerald-50/60 dark:hover:bg-slate-800 text-slate-400'
+                                  ? 'bg-emerald-50 hover:bg-emerald-100/80 border-emerald-200/90 text-emerald-700 dark:bg-emerald-950/55 dark:hover:bg-emerald-900/65 dark:border-emerald-800/80 dark:text-emerald-300'
+                                  : 'bg-slate-50/60 hover:bg-slate-100/80 border-slate-200/70 text-slate-400 dark:bg-slate-800/45 dark:hover:bg-slate-800 dark:border-slate-700/70 dark:text-slate-500'
                               } ${
                                 canEdit && onSaveAssignment
                                   ? 'cursor-pointer'
                                   : 'cursor-default opacity-80'
                               }`}
                             >
-                              <span className="flex-1 text-center">
-                                {isC2 ? 'Tham dự' : ''}
+                              <span className="flex-1 flex items-center justify-center gap-1">
+                                {isC2 && <Check className="w-3 h-3 stroke-[2.75] shrink-0" />}
+                                <span>{isC2 ? 'Tham dự' : '—'}</span>
                               </span>
                               <ChevronDown
                                 className={`w-3 h-3 shrink-0 ${
-                                  isC2 ? 'text-white/90' : 'text-slate-400'
+                                  isC2 ? 'text-emerald-600/80 dark:text-emerald-400' : 'text-slate-400/80'
                                 }`}
                               />
                             </button>
                           </td>
 
                           {/* THĂM VIẾNG */}
-                          <td className="py-1 px-2 bg-slate-100/80 dark:bg-slate-800/50 text-center">
+                          <td className="p-1.5 text-center">
                             <button
                               type="button"
                               disabled={!canEdit || savingVisit || !onSaveAssignment}
                               onClick={() => handleToggleAttendanceCell(p, 'visit')}
                               aria-label={`Thăm viếng - ${p.fullName}`}
                               aria-pressed={isVisited}
-                              className={`w-full h-7 px-2.5 rounded-full flex items-center justify-between text-[11px] font-extrabold transition ${
+                              className={`w-full h-7 px-2.5 rounded-full border flex items-center justify-between text-[11px] font-extrabold transition ${
                                 isVisited
-                                  ? 'bg-[#1d4ed8] hover:bg-[#1e40af] text-white shadow-2xs'
-                                  : 'bg-slate-200/90 hover:bg-slate-300/80 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300'
+                                  ? 'bg-blue-50 hover:bg-blue-100/80 border-blue-200/90 text-blue-700 dark:bg-blue-950/55 dark:hover:bg-blue-900/65 dark:border-blue-800/80 dark:text-blue-300'
+                                  : 'bg-slate-50/60 hover:bg-slate-100/80 border-slate-200/70 text-slate-400 dark:bg-slate-800/45 dark:hover:bg-slate-800 dark:border-slate-700/70 dark:text-slate-500'
                               } ${
                                 canEdit && onSaveAssignment
                                   ? 'cursor-pointer'
@@ -1825,11 +1831,11 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                               }`}
                             >
                               <span className="flex-1 text-center">
-                                {isVisited ? 'O' : ''}
+                                {isVisited ? 'O' : '—'}
                               </span>
                               <ChevronDown
                                 className={`w-3 h-3 shrink-0 ${
-                                  isVisited ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
+                                  isVisited ? 'text-blue-600/80 dark:text-blue-400' : 'text-slate-400/80'
                                 }`}
                               />
                             </button>
