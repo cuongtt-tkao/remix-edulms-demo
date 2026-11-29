@@ -6388,6 +6388,7 @@ export default function App() {
                 currentUser={effectiveCurrentUser}
                 cmsProfiles={eduCmsProfiles}
                 topics={eduTopics}
+                assignments={eduAssignments}
                 curriculumTemplates={eduCurriculumTemplates}
                 templatesRulesMissing={eduTemplatesRulesMissing}
                 companies={effectiveCompanies}
@@ -6396,6 +6397,9 @@ export default function App() {
                 initialSubTab={cmsNavIntent.subTab}
                 onSaveCmsProfile={handleSaveEduCmsProfile}
                 onDeleteCmsProfile={handleDeleteEduCmsProfile}
+                onSaveTopic={handleSaveEduTopic}
+                onSaveAssignment={handleSaveEduAssignment}
+                onDeleteAssignment={handleDeleteEduAssignment}
                 onSaveCurriculumTemplate={handleSaveEduCurriculumTemplate}
                 onDeleteCurriculumTemplate={handleDeleteEduCurriculumTemplate}
                 onNavigateToLmsTopics={() => setActiveTab('EDU_LMS')}

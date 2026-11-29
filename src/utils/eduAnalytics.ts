@@ -24,6 +24,58 @@ export interface EduRatingResult {
   label: string;
 }
 
+export const LMS_STAGE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+export type LmsStageNumber = (typeof LMS_STAGE_NUMBERS)[number];
+
+export interface LmsStageState {
+  participated: boolean;
+  completed: boolean;
+  assignment?: EduTopicAssignment;
+}
+
+export function getLmsStageTopicId(stage: LmsStageNumber): string {
+  return `lms_gd_${String(stage).padStart(2, '0')}`;
+}
+
+export function getLmsStageWeekLabel(stage: LmsStageNumber): string {
+  return `GĐ ${String(stage).padStart(2, '0')}`;
+}
+
+export function parseLmsStageNumber(
+  a: Pick<EduTopicAssignment, 'topicId' | 'weekLabel'>
+): LmsStageNumber | null {
+  const tid = (a.topicId || '').trim();
+  const idMatch = tid.match(/^lms_gd_0?(\d{1,2})$/i);
+  if (idMatch) {
+    const n = Number(idMatch[1]);
+    if (n >= 1 && n <= 12) return n as LmsStageNumber;
+  }
+  const wl = (a.weekLabel || '').trim();
+  const wlMatch = wl.match(/^(?:GĐ|GD|Giai\s*đoạn)\s*0?(\d{1,2})$/i);
+  if (wlMatch) {
+    const n = Number(wlMatch[1]);
+    if (n >= 1 && n <= 12) return n as LmsStageNumber;
+  }
+  return null;
+}
+
+export function createEmptyLmsStages(): Record<LmsStageNumber, LmsStageState> {
+  return {
+    1: { participated: false, completed: false },
+    2: { participated: false, completed: false },
+    3: { participated: false, completed: false },
+    4: { participated: false, completed: false },
+    5: { participated: false, completed: false },
+    6: { participated: false, completed: false },
+    7: { participated: false, completed: false },
+    8: { participated: false, completed: false },
+    9: { participated: false, completed: false },
+    10: { participated: false, completed: false },
+    11: { participated: false, completed: false },
+    12: { participated: false, completed: false },
+  };
+}
+
 export interface LmsManagementRow {
   rowKey: string;
   source: 'CMS_AUTO' | 'CMS_LINKED' | 'MANUAL';
@@ -33,15 +85,20 @@ export interface LmsManagementRow {
   level: EduTrack;
   participated: boolean;
   completed: boolean;
+  stages: Record<LmsStageNumber, LmsStageState>;
+  participatedStagesCount: number;
+  completedStagesCount: number;
   cmsProfileId?: string;
   assignment?: EduTopicAssignment;
+  allAssignments: EduTopicAssignment[];
   note: string;
 }
 
 export interface LmsLevelAnalyticsRow {
   level: EduTrack | 'TOTAL';
   label: string;
-  totalCount: number; // SL
+  totalCount: number; // SL đầu người
+  stageSlotsCount: number; // SL * 12 (tổng 12 GĐ) hoặc SL (nếu lọc 1 GĐ)
   participatedCount: number;
   participatedRate: number | null; // %
   participatedRating: EduRatingResult;
@@ -54,6 +111,7 @@ export interface LmsAreaAnalyticsRow {
   companyCode: string;
   areaCode: string;
   totalCount: number;
+  stageSlotsCount: number;
   participatedCount: number;
   participatedRate: number | null;
   participatedRating: EduRatingResult;
@@ -63,8 +121,9 @@ export interface LmsAreaAnalyticsRow {
 }
 
 export interface LmsManagementFilters {
-  weekFilter?: string; // 'ALL' | weekLabel
-  topicIdFilter?: string; // 'ALL' | topic.id
+  stageFilter?: 'ALL' | LmsStageNumber;
+  weekFilter?: string; // legacy optional filter
+  topicIdFilter?: string; // legacy optional filter
   companyFilter?: string; // 'ALL' | companyCode
   areaFilter?: string; // 'ALL' | areaCode
   levelFilter?: 'ALL' | EduTrack;
@@ -190,7 +249,7 @@ function calcRate(part: number, total: number): number | null {
 
 /**
  * Hợp nhất danh sách nhân sự từ CMS (tự động nạp sẵn theo phạm vi lọc) và các bản ghi phân công thủ công
- * thành bảng Sheet 1: Quản lý (Name | KV | Level | Tham gia | Hoàn thành).
+ * thành bảng Sheet 1: Quản lý theo tiến độ 12 Giai đoạn (GĐ 1–12).
  */
 export function buildLmsManagementRows(params: {
   viewer: UserAccount | null;
@@ -202,6 +261,7 @@ export function buildLmsManagementRows(params: {
   const { viewer, cmsProfiles, assignments, topics = [], filters = {} } = params;
   if (!viewer) return [];
 
+  const stageFilter = filters.stageFilter || 'ALL';
   const weekFilter = filters.weekFilter || 'ALL';
   const topicIdFilter = filters.topicIdFilter || 'ALL';
   const companyFilter = filters.companyFilter || 'ALL';
@@ -251,8 +311,9 @@ export function buildLmsManagementRows(params: {
     return true;
   };
 
-  // 1. Lọc danh sách assignments theo quyền + thời gian + bộ lọc
+  // 1. Lọc danh sách assignments LMS theo quyền + bộ lọc tổ chức/tìm kiếm (bỏ qua bản ghi điểm danh CMS)
   const scopedAssignments = assignments.filter((a) => {
+    if ((a.topicId || '').startsWith('cms_')) return false;
     if (
       !canViewEduRecord(viewer, {
         companyCode: a.companyCode,
@@ -292,16 +353,71 @@ export function buildLmsManagementRows(params: {
     });
   });
 
+  const buildRowFromMatched = (
+    sortedMatched: EduTopicAssignment[],
+    fallbackProfile?: EduCmsProfile
+  ): {
+    stages: Record<LmsStageNumber, LmsStageState>;
+    participatedStagesCount: number;
+    completedStagesCount: number;
+    participated: boolean;
+    completed: boolean;
+    primary?: EduTopicAssignment;
+    note: string;
+  } => {
+    const stages = createEmptyLmsStages();
+
+    for (const a of sortedMatched) {
+      const stageNum = parseLmsStageNumber(a);
+      if (stageNum !== null && !stages[stageNum].assignment) {
+        const comp = isAssignmentCompleted(a);
+        const part = comp || isAssignmentParticipated(a);
+        stages[stageNum] = {
+          participated: part,
+          completed: comp,
+          assignment: a,
+        };
+      }
+    }
+
+    let participatedStagesCount = 0;
+    let completedStagesCount = 0;
+    for (const n of LMS_STAGE_NUMBERS) {
+      if (stages[n].participated) participatedStagesCount += 1;
+      if (stages[n].completed) completedStagesCount += 1;
+    }
+
+    const activeStage = stageFilter !== 'ALL' ? stages[stageFilter] : null;
+    const primary = activeStage?.assignment || sortedMatched[0];
+    const participated = activeStage ? activeStage.participated : participatedStagesCount > 0;
+    const completed = activeStage ? activeStage.completed : completedStagesCount === 12;
+
+    const note =
+      activeStage?.assignment?.note?.trim() ||
+      sortedMatched.find((m) => Boolean(m.note?.trim()))?.note?.trim() ||
+      fallbackProfile?.note?.trim() ||
+      '';
+
+    return {
+      stages,
+      participatedStagesCount,
+      completedStagesCount,
+      participated,
+      completed,
+      primary,
+      note,
+    };
+  };
+
   const consumedAssignmentIds = new Set<string>();
   const rows: LmsManagementRow[] = [];
 
-  // 3. Nạp sẵn toàn bộ nhân sự CMS và đối chiếu trạng thái Tham gia / Hoàn thành
+  // 3. Nạp sẵn toàn bộ nhân sự CMS và đối chiếu tiến độ 12 Giai đoạn
   for (const profile of scopedCms) {
     const pName = normalizeEduText(profile.fullName);
     const pArea = normalizeOrgCode(profile.areaCode);
     const pComp = normalizeOrgCode(profile.companyCode);
 
-    // Ưu tiên khớp theo cmsProfileId (kể cả khác level) để tránh tách thành 2 dòng trùng tên
     const matched = scopedAssignments.filter((a) => {
       if (a.cmsProfileId && a.cmsProfileId === profile.id) return true;
       const sameName = normalizeEduText(a.studentName) === pName;
@@ -316,26 +432,28 @@ export function buildLmsManagementRows(params: {
     const sortedMatched = [...matched].sort((a, b) =>
       (b.updatedAt || '').localeCompare(a.updatedAt || '')
     );
-    const primary = sortedMatched[0];
-    const completed = matched.some(isAssignmentCompleted);
-    const participated = completed || matched.some(isAssignmentParticipated);
+    const computed = buildRowFromMatched(sortedMatched, profile);
 
     rows.push({
       rowKey: `cms_${profile.id}`,
-      source: primary ? 'CMS_LINKED' : 'CMS_AUTO',
+      source: sortedMatched.length > 0 ? 'CMS_LINKED' : 'CMS_AUTO',
       name: profile.fullName,
       companyCode: profile.companyCode,
       areaCode: profile.areaCode,
-      level: primary?.track || profile.stage,
-      participated,
-      completed,
+      level: sortedMatched[0]?.track || profile.stage,
+      participated: computed.participated,
+      completed: computed.completed,
+      stages: computed.stages,
+      participatedStagesCount: computed.participatedStagesCount,
+      completedStagesCount: computed.completedStagesCount,
       cmsProfileId: profile.id,
-      assignment: primary,
-      note: primary?.note || profile.note || '',
+      assignment: computed.primary,
+      allAssignments: sortedMatched,
+      note: computed.note,
     });
   }
 
-  // 4. Các dòng thêm thủ công (chưa có trong CMS) -> gộp theo người + KV + Level để không trùng đếm SL
+  // 4. Các dòng thêm thủ công (chưa có trong CMS) -> gộp theo người + KV + Level
   const manualGroups = new Map<string, EduTopicAssignment[]>();
   for (const a of scopedAssignments) {
     if (consumedAssignmentIds.has(a.id)) continue;
@@ -349,22 +467,25 @@ export function buildLmsManagementRows(params: {
 
   manualGroups.forEach((group, key) => {
     const sorted = [...group].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    const primary = sorted[0];
-    const completed = group.some(isAssignmentCompleted);
-    const participated = completed || group.some(isAssignmentParticipated);
+    const newest = sorted[0];
+    const computed = buildRowFromMatched(sorted);
 
     rows.push({
-      rowKey: `manual_${primary.id || key}`,
+      rowKey: `manual_${key}`,
       source: 'MANUAL',
-      name: primary.studentName,
-      companyCode: primary.companyCode,
-      areaCode: primary.areaCode,
-      level: primary.track,
-      participated,
-      completed,
-      cmsProfileId: primary.cmsProfileId,
-      assignment: primary,
-      note: primary.note || '',
+      name: newest.studentName,
+      companyCode: newest.companyCode,
+      areaCode: newest.areaCode,
+      level: newest.track,
+      participated: computed.participated,
+      completed: computed.completed,
+      stages: computed.stages,
+      participatedStagesCount: computed.participatedStagesCount,
+      completedStagesCount: computed.completedStagesCount,
+      cmsProfileId: newest.cmsProfileId,
+      assignment: computed.primary,
+      allAssignments: sorted,
+      note: computed.note,
     });
   });
 
@@ -387,51 +508,86 @@ export function buildLmsManagementRows(params: {
   return rows;
 }
 
+function summarizeStageMetrics(
+  subset: LmsManagementRow[],
+  stageFilter: 'ALL' | LmsStageNumber
+): {
+  totalCount: number;
+  stageSlotsCount: number;
+  participatedCount: number;
+  completedCount: number;
+  participatedRate: number | null;
+  completedRate: number | null;
+} {
+  const totalCount = subset.length;
+  if (stageFilter === 'ALL') {
+    const stageSlotsCount = totalCount * 12;
+    const participatedCount = subset.reduce((sum, r) => sum + r.participatedStagesCount, 0);
+    const completedCount = subset.reduce((sum, r) => sum + r.completedStagesCount, 0);
+    return {
+      totalCount,
+      stageSlotsCount,
+      participatedCount,
+      completedCount,
+      participatedRate: calcRate(participatedCount, stageSlotsCount),
+      completedRate: calcRate(completedCount, stageSlotsCount),
+    };
+  }
+
+  const stageSlotsCount = totalCount;
+  const participatedCount = subset.filter((r) => Boolean(r.stages[stageFilter]?.participated)).length;
+  const completedCount = subset.filter((r) => Boolean(r.stages[stageFilter]?.completed)).length;
+  return {
+    totalCount,
+    stageSlotsCount,
+    participatedCount,
+    completedCount,
+    participatedRate: calcRate(participatedCount, stageSlotsCount),
+    completedRate: calcRate(completedCount, stageSlotsCount),
+  };
+}
+
 /**
  * Tính bảng Sheet 2: Phân tích theo 4 Level (TĐM, TĐ1, TĐ2, NGV) + Tổng cộng
- * Chấm 2 cột Đánh giá riêng cho Tham gia (%) và Hoàn thành (%).
+ * Chấm 2 cột Đánh giá riêng cho Tham gia (%) và Hoàn thành (%) theo 12 Giai đoạn hoặc 1 GĐ đang lọc.
  */
-export function buildLmsAnalyticsSummary(rows: LmsManagementRow[]): {
+export function buildLmsAnalyticsSummary(
+  rows: LmsManagementRow[],
+  stageFilter: 'ALL' | LmsStageNumber = 'ALL'
+): {
   levelRows: LmsLevelAnalyticsRow[];
   totalRow: LmsLevelAnalyticsRow;
 } {
   const levelRows: LmsLevelAnalyticsRow[] = EDU_TRACK_ORDER.map((lv) => {
     const subset = rows.filter((r) => r.level === lv);
-    const totalCount = subset.length;
-    const participatedCount = subset.filter((r) => r.participated).length;
-    const completedCount = subset.filter((r) => r.completed).length;
-    const participatedRate = calcRate(participatedCount, totalCount);
-    const completedRate = calcRate(completedCount, totalCount);
+    const m = summarizeStageMetrics(subset, stageFilter);
 
     return {
       level: lv,
       label: EDU_TRACK_LABELS[lv],
-      totalCount,
-      participatedCount,
-      participatedRate,
-      participatedRating: getEduRating(participatedRate),
-      completedCount,
-      completedRate,
-      completedRating: getEduRating(completedRate),
+      totalCount: m.totalCount,
+      stageSlotsCount: m.stageSlotsCount,
+      participatedCount: m.participatedCount,
+      participatedRate: m.participatedRate,
+      participatedRating: getEduRating(m.participatedRate),
+      completedCount: m.completedCount,
+      completedRate: m.completedRate,
+      completedRating: getEduRating(m.completedRate),
     };
   });
 
-  const totalCount = rows.length;
-  const participatedCount = rows.filter((r) => r.participated).length;
-  const completedCount = rows.filter((r) => r.completed).length;
-  const participatedRate = calcRate(participatedCount, totalCount);
-  const completedRate = calcRate(completedCount, totalCount);
-
+  const totalM = summarizeStageMetrics(rows, stageFilter);
   const totalRow: LmsLevelAnalyticsRow = {
     level: 'TOTAL',
     label: 'Tổng cộng',
-    totalCount,
-    participatedCount,
-    participatedRate,
-    participatedRating: getEduRating(participatedRate),
-    completedCount,
-    completedRate,
-    completedRating: getEduRating(completedRate),
+    totalCount: totalM.totalCount,
+    stageSlotsCount: totalM.stageSlotsCount,
+    participatedCount: totalM.participatedCount,
+    participatedRate: totalM.participatedRate,
+    participatedRating: getEduRating(totalM.participatedRate),
+    completedCount: totalM.completedCount,
+    completedRate: totalM.completedRate,
+    completedRating: getEduRating(totalM.completedRate),
   };
 
   return { levelRows, totalRow };
@@ -440,7 +596,10 @@ export function buildLmsAnalyticsSummary(rows: LmsManagementRow[]): {
 /**
  * Bảng phân tích bổ sung theo từng Khu vực (KV) trong phạm vi đang lọc.
  */
-export function buildLmsAreaAnalytics(rows: LmsManagementRow[]): LmsAreaAnalyticsRow[] {
+export function buildLmsAreaAnalytics(
+  rows: LmsManagementRow[],
+  stageFilter: 'ALL' | LmsStageNumber = 'ALL'
+): LmsAreaAnalyticsRow[] {
   const map = new Map<string, { companyCode: string; areaCode: string; items: LmsManagementRow[] }>();
   for (const r of rows) {
     const comp = r.companyCode || '—';
@@ -453,22 +612,19 @@ export function buildLmsAreaAnalytics(rows: LmsManagementRow[]): LmsAreaAnalytic
 
   const result: LmsAreaAnalyticsRow[] = [];
   map.forEach(({ companyCode, areaCode, items }) => {
-    const totalCount = items.length;
-    const participatedCount = items.filter((i) => i.participated).length;
-    const completedCount = items.filter((i) => i.completed).length;
-    const participatedRate = calcRate(participatedCount, totalCount);
-    const completedRate = calcRate(completedCount, totalCount);
+    const m = summarizeStageMetrics(items, stageFilter);
 
     result.push({
       companyCode,
       areaCode,
-      totalCount,
-      participatedCount,
-      participatedRate,
-      participatedRating: getEduRating(participatedRate),
-      completedCount,
-      completedRate,
-      completedRating: getEduRating(completedRate),
+      totalCount: m.totalCount,
+      stageSlotsCount: m.stageSlotsCount,
+      participatedCount: m.participatedCount,
+      participatedRate: m.participatedRate,
+      participatedRating: getEduRating(m.participatedRate),
+      completedCount: m.completedCount,
+      completedRate: m.completedRate,
+      completedRating: getEduRating(m.completedRate),
     });
   });
 

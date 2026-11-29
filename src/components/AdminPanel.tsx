@@ -103,6 +103,7 @@ import {
   exportWorkSchedulesByRbacExcel,
   WorkScheduleExportPeriod,
 } from '../utils/workScheduleExporter';
+import { exportCmsAttendanceExcel } from '../utils/cmsExcelExporter';
 import {
   DEFAULT_VOCABULARY_CONFIG,
   SystemVocabularyConfig,
@@ -594,6 +595,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const [eduExportCompany, setEduExportCompany] = useState<string>('ALL');
   const [eduExportArea, setEduExportArea] = useState<string>('ALL');
+  const [eduCmsExportMonth, setEduCmsExportMonth] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
 
   const [wsExportPeriod, setWsExportPeriod] = useState<WorkScheduleExportPeriod>('WEEK');
   const [wsExportDate, setWsExportDate] = useState<string>(() => {
@@ -3539,6 +3544,48 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex items-center gap-1.5 sm:w-44">
+                    <input
+                      type="month"
+                      value={eduCmsExportMonth}
+                      onChange={(e) => setEduCmsExportMonth(e.target.value)}
+                      aria-label="Chọn tháng xuất Điểm danh CMS"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!currentUser) return;
+                      try {
+                        const parsedScope =
+                          eduExportCompany === 'ALL' && eduExportArea !== 'ALL'
+                            ? parseAreaScopeEntry(eduExportArea)
+                            : { companyCode: eduExportCompany, areaCode: eduExportArea };
+                        const res = await exportCmsAttendanceExcel({
+                          viewer: currentUser,
+                          cmsProfiles: eduCmsProfiles,
+                          topics: eduTopics,
+                          assignments: eduAssignments,
+                          targetMonth: eduCmsExportMonth || 'ALL',
+                          companyCode: parsedScope.companyCode || 'ALL',
+                          areaCode: parsedScope.areaCode || 'ALL',
+                        });
+                        onShowNotification(
+                          `Đã xuất ${res.fileName} (${res.profilesCount} học viên CMS · ${res.topicsCount} cột chủ đề · ${res.ngvCount} NGV).`
+                        );
+                      } catch (err: any) {
+                        onShowNotification(err?.message || 'Không thể xuất Excel Điểm danh CMS.');
+                      }
+                    }}
+                    className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                  >
+                    <FileDown className="w-4 h-4" />
+                    <span>Xuất Điểm danh CMS</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -3554,7 +3601,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   className="w-full py-2.5 px-4 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <FileDown className="w-4 h-4" />
-                  <span>Xuất Excel Edu</span>
+                  <span>Xuất Tổng hợp Edu (LMS &amp; CMS)</span>
                 </button>
               </div>
                 );

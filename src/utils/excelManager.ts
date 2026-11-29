@@ -32,7 +32,9 @@ import {
   buildLmsAreaAnalytics,
   buildLmsManagementRows,
   formatEduPercent,
+  LMS_STAGE_NUMBERS,
   LmsManagementRow,
+  LmsStageNumber,
 } from './eduAnalytics';
 
 function getDateStamp(): string {
@@ -555,20 +557,27 @@ export function exportDisciplesExcel(
 function appendEduLmsTwoSheets(
   wb: XLSX.WorkBook,
   rows: LmsManagementRow[],
-  weekLabelText: string
+  stageLabelText: string,
+  stageFilter: 'ALL' | LmsStageNumber = 'ALL'
 ): void {
-  // Sheet 1: Quản lý (Name | KV | Level | Tham gia | Hoàn thành)
-  const sheet1Rows = rows.map((r, idx) => ({
-    STT: idx + 1,
-    Name: r.name,
-    KV: r.areaCode || '—',
-    Sion: r.companyCode || '—',
-    Level: EDU_TRACK_LABELS[r.level] || r.level,
-    'Tham gia': r.participated ? '✓' : '',
-    'Hoàn thành': r.completed ? '✓' : '',
-    Tuần: r.assignment?.weekLabel || weekLabelText,
-    'Ghi chú': r.note || '',
-  }));
+  // Sheet 1: Quản lý (STT | Name | Sion | KV | Level | Tiến độ TG | Tiến độ HT | GĐ 1..12 | Ghi chú)
+  const sheet1Rows = rows.map((r, idx) => {
+    const base: Record<string, string | number> = {
+      STT: idx + 1,
+      Name: r.name,
+      Sion: r.companyCode || '—',
+      KV: r.areaCode || '—',
+      Level: EDU_TRACK_LABELS[r.level] || r.level,
+      'Tiến độ TG': `${r.participatedStagesCount}/12`,
+      'Tiến độ HT': `${r.completedStagesCount}/12`,
+    };
+    for (const n of LMS_STAGE_NUMBERS) {
+      const st = r.stages[n];
+      base[`GĐ ${n}`] = st?.completed ? '✓ HT' : st?.participated ? 'TG' : '';
+    }
+    base['Ghi chú'] = r.note || '';
+    return base;
+  });
 
   const ws1 = XLSX.utils.json_to_sheet(
     sheet1Rows.length
@@ -577,37 +586,39 @@ function appendEduLmsTwoSheets(
   );
   ws1['!cols'] = [
     { wch: 6 },
-    { wch: 26 },
-    { wch: 12 },
-    { wch: 12 },
+    { wch: 24 },
     { wch: 10 },
+    { wch: 10 },
+    { wch: 9 },
     { wch: 12 },
-    { wch: 14 },
-    { wch: 18 },
+    { wch: 12 },
+    ...LMS_STAGE_NUMBERS.map(() => ({ wch: 7 })),
     { wch: 28 },
   ];
   XLSX.utils.book_append_sheet(wb, ws1, 'Quản lý');
 
   // Sheet 2: Phân tích (TĐM, TĐ1, TĐ2, NGV + Tổng cộng + Phân tích theo KV)
-  const { levelRows, totalRow } = buildLmsAnalyticsSummary(rows);
-  const areaRows = buildLmsAreaAnalytics(rows);
+  const { levelRows, totalRow } = buildLmsAnalyticsSummary(rows, stageFilter);
+  const areaRows = buildLmsAreaAnalytics(rows, stageFilter);
 
   const sheet2AoA: Array<Array<string | number>> = [
-    ['PHÂN TÍCH KẾT QUẢ LMS THEO LEVEL', '', '', '', '', '', '', `Phạm vi: ${weekLabelText}`],
+    ['PHÂN TÍCH KẾT QUẢ LMS THEO LEVEL (12 GIAI ĐOẠN)', '', '', '', '', '', '', '', `Phạm vi: ${stageLabelText}`],
     [],
     [
       'Level',
-      'SL',
-      'SL Tham gia',
-      'Tham gia / SL (%)',
+      'SL (Người)',
+      'Tổng lượt GĐ',
+      'Lượt Tham gia',
+      'Tham gia (%)',
       'Đánh giá (Tham gia)',
-      'SL Hoàn thành',
-      'Hoàn thành / SL (%)',
+      'Lượt Hoàn thành',
+      'Hoàn thành (%)',
       'Đánh giá (Hoàn thành)',
     ],
     ...[...levelRows, totalRow].map((item) => [
       item.label,
       item.totalCount,
+      item.stageSlotsCount,
       item.participatedCount,
       formatEduPercent(item.participatedRate),
       item.participatedRating.label,
@@ -626,18 +637,20 @@ function appendEduLmsTwoSheets(
       [
         'Sion',
         'KV',
-        'SL',
-        'SL Tham gia',
-        'Tham gia / SL (%)',
+        'SL (Người)',
+        'Tổng lượt GĐ',
+        'Lượt Tham gia',
+        'Tham gia (%)',
         'Đánh giá (Tham gia)',
-        'SL Hoàn thành',
-        'Hoàn thành / SL (%)',
+        'Lượt Hoàn thành',
+        'Hoàn thành (%)',
         'Đánh giá (Hoàn thành)',
       ],
       ...areaRows.map((ar) => [
         ar.companyCode,
         ar.areaCode,
         ar.totalCount,
+        ar.stageSlotsCount,
         ar.participatedCount,
         formatEduPercent(ar.participatedRate),
         ar.participatedRating.label,
@@ -651,12 +664,13 @@ function appendEduLmsTwoSheets(
   const ws2 = XLSX.utils.aoa_to_sheet(sheet2AoA);
   ws2['!cols'] = [
     { wch: 16 },
-    { wch: 10 },
+    { wch: 12 },
     { wch: 14 },
-    { wch: 18 },
+    { wch: 15 },
+    { wch: 15 },
     { wch: 22 },
     { wch: 16 },
-    { wch: 20 },
+    { wch: 16 },
     { wch: 24 },
     { wch: 24 },
   ];
@@ -664,22 +678,33 @@ function appendEduLmsTwoSheets(
 }
 
 /**
- * 4A. Xuất Excel trực tiếp 2 Sheet LMS (Sheet 1: Quản lý, Sheet 2: Phân tích) đồng bộ với giao diện Web
+ * 4A. Xuất Excel trực tiếp 2 Sheet LMS (Sheet 1: Quản lý 12 GĐ, Sheet 2: Phân tích) đồng bộ với giao diện Web
  */
 export function exportEduLmsTwoSheetsExcel(params: {
   viewer?: UserAccount | null;
   rows: LmsManagementRow[];
+  stageFilter?: 'ALL' | LmsStageNumber;
+  stageLabel?: string;
   weekLabel?: string;
   companyCode?: string;
   areaCode?: string;
 }): { rowsCount: number; fileName: string } {
-  const { viewer, rows, weekLabel = 'Tất cả tuần', companyCode = 'ALL', areaCode = 'ALL' } = params;
+  const {
+    viewer,
+    rows,
+    stageFilter = 'ALL',
+    stageLabel,
+    weekLabel,
+    companyCode = 'ALL',
+    areaCode = 'ALL',
+  } = params;
   if (!viewer || !canExportExcel(viewer.role)) {
     throw new Error('Chỉ tài khoản từ cấp TS, NQ (Cấp 4) trở lên mới được phép tải xuống Excel.');
   }
 
+  const resolvedStageLabel = stageLabel || weekLabel || 'Tất cả 12 giai đoạn (GĐ 1–12)';
   const wb = XLSX.utils.book_new();
-  appendEduLmsTwoSheets(wb, rows, weekLabel);
+  appendEduLmsTwoSheets(wb, rows, resolvedStageLabel, stageFilter);
 
   const scopeTag =
     areaCode !== 'ALL'
@@ -765,19 +790,19 @@ export function exportEduDataExcel(
     )
     .sort((a, b) => (a.companyCode || '').localeCompare(b.companyCode || ''));
 
-  // Sheet 1 & Sheet 2 chuẩn Quản lý & Phân tích
+  // Sheet 1 & Sheet 2 chuẩn Quản lý & Phân tích (12 Giai đoạn)
   const mgmtRows = buildLmsManagementRows({
     viewer,
     cmsProfiles,
     assignments,
     topics,
     filters: {
-      weekFilter: 'ALL',
+      stageFilter: 'ALL',
       companyFilter: compFilter,
       areaFilter: areaFilter,
     },
   });
-  appendEduLmsTwoSheets(wb, mgmtRows, 'Tổng hợp');
+  appendEduLmsTwoSheets(wb, mgmtRows, 'Tổng hợp 12 giai đoạn (GĐ 1–12)', 'ALL');
 
   // Sheet 3: LMS Chủ Đề Tuần
   const topicRows = filteredTopics.map((t, idx) => ({

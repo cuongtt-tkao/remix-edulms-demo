@@ -914,23 +914,23 @@ export const EDU_TRACK_LABELS: Record<EduTrack, string> = {
   TD_MOI: 'TĐM',
   TD_I: 'TĐ1',
   TD_II: 'TĐ2',
-  NGV: 'NGV',
+  NGV: 'NTĐ',
 };
 
 export const EDU_TRACK_FULL_LABELS: Record<EduTrack, string> = {
   TD_MOI: 'TĐ Mới (TĐM)',
   TD_I: 'TĐ-I (TĐ1)',
   TD_II: 'TĐ-II (TĐ2)',
-  NGV: 'NGV',
+  NGV: 'NTĐ',
 };
 
 export type EduCmsStage = 'TD_MOI' | 'TD_I' | 'TD_II' | 'NGV';
 
 export const EDU_CMS_STAGE_LABELS: Record<EduCmsStage, string> = {
-  TD_MOI: 'TĐ Mới',
+  TD_MOI: 'TĐM',
   TD_I: 'TĐ-I',
   TD_II: 'TĐ-II',
-  NGV: 'NGV',
+  NGV: 'NTĐ',
 };
 
 export type EduAssignmentStatus = 'REGISTERED' | 'IN_PROGRESS' | 'COMPLETED';

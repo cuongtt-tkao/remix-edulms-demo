@@ -670,7 +670,7 @@ export const SideNavigation: React.FC<SideNavigationProps> = ({
         {
           id: 'EDU_LMS',
           label: 'LMS',
-          subLabel: 'TĐM · TĐ1 · TĐ2 · NGV · Chủ đề tuần',
+          subLabel: 'TĐM · TĐ1 · TĐ2 · NTĐ · 12 Giai đoạn',
           icon: GraduationCap,
           accent: 'text-emerald-400',
           visible: true,
@@ -678,7 +678,7 @@ export const SideNavigation: React.FC<SideNavigationProps> = ({
         {
           id: 'EDU_CMS',
           label: 'CMS',
-          subLabel: 'Lộ trình TĐ · NGV · Kho giáo trình',
+          subLabel: 'Điểm danh CMS · TĐM-TĐ2 & NTĐ',
           icon: BookMarked,
           accent: 'text-amber-300',
           visible: true,

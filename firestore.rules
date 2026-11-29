@@ -800,26 +800,33 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ---------- Edu LMS: Chủ đề theo tuần & Giáo trình bài học (edu_topics/{topicId}) ----------
+    // ---------- Edu LMS & CMS: Chủ đề & Giáo trình bài học (edu_topics/{topicId}) ----------
     match /edu_topics/{topicId} {
       allow read: if isApprovedUser();
       allow create, update: if isValidId(topicId)
-        && isAdmin()
+        && isApprovedUser()
+        && (isAdmin() || isManager() || isSionLeader())
         && isValidEduTopic(request.resource.data);
-      allow delete: if isValidId(topicId) && isAdmin();
+      allow delete: if isValidId(topicId)
+        && isApprovedUser()
+        && (isAdmin() || isManager() || isSionLeader());
     }
 
-    // ---------- Edu CMS: Kho Giáo trình chuẩn dùng chung cho LMS (edu_curriculum_templates/{templateId}) ----------
+    // ---------- Edu CMS: Kho Giáo trình mẫu (chỉ cấp 4 trở lên quản lý biên soạn) ----------
     match /edu_curriculum_templates/{templateId} {
       allow read: if isApprovedUser();
       allow create: if isValidId(templateId)
-        && isAdmin()
+        && isApprovedUser()
+        && (isAdmin() || isManager() || isSionLeader())
         && isValidEduCurriculumTemplate(request.resource.data);
       allow update: if isValidId(templateId)
-        && isAdmin()
+        && isApprovedUser()
+        && (isAdmin() || isManager() || isSionLeader())
         && isValidEduCurriculumTemplate(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
-      allow delete: if isValidId(templateId) && isAdmin();
+      allow delete: if isValidId(templateId)
+        && isApprovedUser()
+        && (isAdmin() || isManager() || isSionLeader());
     }
 
     // ---------- Edu LMS: Gán Tên KV & Tên TĐ vào Chủ đề tuần (edu_assignments/{assignmentId}) ----------
