@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   BookMarked,
   Users,
@@ -113,17 +113,6 @@ const LEVEL_CELL_STYLES: Record<EduCmsStage, string> = {
     'bg-indigo-50/90 text-indigo-800 border-indigo-200/90 hover:bg-indigo-100/80 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800/70 dark:hover:bg-indigo-900/60',
 };
 
-const LEVEL_BADGE_COMPACT: Record<EduCmsStage, string> = {
-  TD_MOI:
-    'bg-amber-50 text-amber-800 border-amber-200/90 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/70',
-  TD_I:
-    'bg-sky-50 text-sky-800 border-sky-200/90 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/70',
-  TD_II:
-    'bg-emerald-50 text-emerald-800 border-emerald-200/90 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/70',
-  NGV:
-    'bg-indigo-50 text-indigo-800 border-indigo-200/90 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800/70',
-};
-
 function getCurrentMonthKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -214,12 +203,13 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
   const [areaFilter, setAreaFilter] = useState('ALL');
   const [savingCellKeys, setSavingCellKeys] = useState<Record<string, boolean>>({});
   const [openLevelMenuProfileId, setOpenLevelMenuProfileId] = useState<string | null>(null);
-  const levelMenuRef = useRef<HTMLDivElement | null>(null);
+  const [mobileActionProfile, setMobileActionProfile] = useState<EduCmsProfile | null>(null);
 
   useEffect(() => {
     if (!openLevelMenuProfileId) return;
     const handleOutside = (ev: MouseEvent) => {
-      if (levelMenuRef.current && !levelMenuRef.current.contains(ev.target as Node)) {
+      const target = ev.target as HTMLElement | null;
+      if (!target?.closest?.('[data-cms-popover]')) {
         setOpenLevelMenuProfileId(null);
       }
     };
@@ -1343,9 +1333,9 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
       {/* ATTENDANCE WORKSPACE: TĐM – TĐ2  &  NTĐ                               */}
       {/* ===================================================================== */}
       {subTab !== 'TEMPLATES' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
           {/* Modernized 2-Part Top Banner */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-12 rounded-t-[15px] overflow-hidden border-b border-slate-200/80 dark:border-slate-800">
             <div className="sm:col-span-5 bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2.5 flex items-center justify-center text-center border-b sm:border-b-0 sm:border-r border-slate-200/80 dark:border-slate-800">
               <span className="text-[13px] sm:text-sm font-black tracking-wide text-amber-900 dark:text-amber-200 uppercase">
                 ĐIỂM DANH CMS
@@ -1378,10 +1368,10 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
             </div>
           ) : (
             <>
-              {/* MOBILE COMPACT VIEW (< md) — NO HORIZONTAL SCROLL */}
+              {/* MOBILE COMPACT 1-LINE TABLE (< md) — NO HORIZONTAL SCROLL */}
               <div className="md:hidden">
                 {/* Mobile Soft Summary Strip */}
-                <div className="bg-rose-50/90 dark:bg-rose-950/45 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-3 py-2 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
+                <div className="bg-rose-50/90 dark:bg-rose-950/45 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-3 py-1.5 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
                   <span>SL: {liveCounts.total}</span>
                   <div className="flex items-center gap-3">
                     <span>CĐ 1: {liveCounts.c1}</span>
@@ -1393,9 +1383,9 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                 {/* Topic Titles Bar on Mobile */}
                 <div className="bg-slate-50/90 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-200">
                   <div className="min-w-0 flex-1 truncate">
-                    <strong>CĐ 1:</strong> {monthTopicRecords.subtitle1 || 'Chủ đề 1'}
+                    <strong>CĐ1:</strong> {monthTopicRecords.subtitle1 || 'Chủ đề 1'}
                     <span className="mx-1.5 text-slate-400">·</span>
-                    <strong>CĐ 2:</strong> {monthTopicRecords.subtitle2 || 'Chủ đề 2'}
+                    <strong>CĐ2:</strong> {monthTopicRecords.subtitle2 || 'Chủ đề 2'}
                   </div>
                   {canManageTemplates && onSaveTopic && (
                     <button
@@ -1409,127 +1399,212 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                   )}
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {displayedProfiles.map((p, idx) => {
-                    const canEdit = canModifyProfile(p);
-                    const att = rowAttendanceMap.get(p.id);
-                    const isC1 = Boolean(att?.c1);
-                    const isC2 = Boolean(att?.c2);
-                    const isVisited = Boolean(att?.visit);
-                    const savingC1 = Boolean(
-                      savingCellKeys[`${p.id}_c1_${selectedMonth}_${activeAudienceGroup}`]
-                    );
-                    const savingC2 = Boolean(
-                      savingCellKeys[`${p.id}_c2_${selectedMonth}_${activeAudienceGroup}`]
-                    );
-                    const savingVisit = Boolean(
-                      savingCellKeys[`${p.id}_visit_${selectedMonth}_${activeAudienceGroup}`]
-                    );
+                <table className="w-full table-fixed border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-50/95 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200/80 dark:border-slate-800 text-[10px]">
+                      <th className="py-2 pl-2.5 pr-1 text-left">Họ tên</th>
+                      <th className="w-[42px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70">
+                        KV
+                      </th>
+                      <th className="w-[46px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-indigo-800 dark:text-indigo-200">
+                        Lv
+                      </th>
+                      <th
+                        className="w-[38px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-rose-800 dark:text-rose-200"
+                        title={monthTopicRecords.display1}
+                      >
+                        CĐ1
+                      </th>
+                      <th
+                        className="w-[38px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-rose-800 dark:text-rose-200"
+                        title={monthTopicRecords.display2}
+                      >
+                        CĐ2
+                      </th>
+                      <th className="w-[36px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-amber-800 dark:text-amber-200">
+                        TV
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {displayedProfiles.map((p, idx) => {
+                      const canEdit = canModifyProfile(p);
+                      const att = rowAttendanceMap.get(p.id);
+                      const isC1 = Boolean(att?.c1);
+                      const isC2 = Boolean(att?.c2);
+                      const isVisited = Boolean(att?.visit);
+                      const savingC1 = Boolean(
+                        savingCellKeys[`${p.id}_c1_${selectedMonth}_${activeAudienceGroup}`]
+                      );
+                      const savingC2 = Boolean(
+                        savingCellKeys[`${p.id}_c2_${selectedMonth}_${activeAudienceGroup}`]
+                      );
+                      const savingVisit = Boolean(
+                        savingCellKeys[`${p.id}_visit_${selectedMonth}_${activeAudienceGroup}`]
+                      );
+                      const isLevelOpen = openLevelMenuProfileId === p.id;
+                      const openUpwards =
+                        idx >= displayedProfiles.length - 3 && displayedProfiles.length > 4;
 
-                    return (
-                      <div key={p.id} className="p-2.5 space-y-2 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
-                              {idx + 1}.
-                            </span>
-                            <span className="font-bold text-[13px] text-slate-900 dark:text-white truncate">
-                              {p.fullName}
-                            </span>
-                          </div>
+                      return (
+                        <tr
+                          key={p.id}
+                          className="border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                        >
+                          {/* Họ tên (1 dòng; chạm để Sửa/Xóa nếu có quyền) */}
+                          <td className="py-1.5 pl-2.5 pr-1 min-w-0">
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                onClick={() => setMobileActionProfile(p)}
+                                className="w-full min-w-0 flex items-center gap-1 text-left cursor-pointer active:opacity-70"
+                                aria-label={`Thao tác với ${p.fullName}`}
+                              >
+                                <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
+                                  {idx + 1}.
+                                </span>
+                                <span className="text-[12px] font-semibold text-slate-900 dark:text-white truncate">
+                                  {p.fullName}
+                                </span>
+                              </button>
+                            ) : (
+                              <div className="w-full min-w-0 flex items-center gap-1">
+                                <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
+                                  {idx + 1}.
+                                </span>
+                                <span className="text-[12px] font-semibold text-slate-900 dark:text-white truncate">
+                                  {p.fullName}
+                                </span>
+                              </div>
+                            )}
+                          </td>
 
-                          <div className="flex items-center gap-1 shrink-0">
+                          {/* KV */}
+                          <td className="py-1.5 px-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap tabular-nums ${getAreaBadgeClass(
+                              className={`inline-flex items-center justify-center max-w-full px-1.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap truncate tabular-nums ${getAreaBadgeClass(
                                 p.areaCode
                               )}`}
                             >
                               {p.areaCode || '—'}
                             </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${
-                                LEVEL_BADGE_COMPACT[p.stage]
+                          </td>
+
+                          {/* Lv */}
+                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60 relative">
+                            <div data-cms-popover className="relative">
+                              <button
+                                type="button"
+                                disabled={!canEdit}
+                                onClick={() =>
+                                  canEdit &&
+                                  setOpenLevelMenuProfileId((cur) => (cur === p.id ? null : p.id))
+                                }
+                                className={`w-full h-7 px-0.5 rounded-md border flex items-center justify-center text-[10px] font-bold whitespace-nowrap transition ${
+                                  LEVEL_CELL_STYLES[p.stage]
+                                } ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}
+                              >
+                                {EDU_CMS_STAGE_LABELS[p.stage]}
+                              </button>
+
+                              {isLevelOpen && (
+                                <div
+                                  className={`absolute right-0 ${
+                                    openUpwards ? 'bottom-full mb-1' : 'top-full mt-1'
+                                  } z-30 w-28 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1 text-left`}
+                                >
+                                  {(['TD_MOI', 'TD_I', 'TD_II', 'NGV'] as EduCmsStage[]).map(
+                                    (st) => (
+                                      <button
+                                        key={st}
+                                        type="button"
+                                        onClick={() => handleChangeProfileLevel(p, st)}
+                                        className={`w-full px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${
+                                          p.stage === st
+                                            ? 'text-blue-700 dark:text-blue-300'
+                                            : 'text-slate-700 dark:text-slate-200'
+                                        }`}
+                                      >
+                                        <span>{EDU_CMS_STAGE_LABELS[st]}</span>
+                                        {p.stage === st && <Check className="w-3 h-3" />}
+                                      </button>
+                                    )
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* CĐ1 */}
+                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                            <button
+                              type="button"
+                              disabled={!canEdit || savingC1 || !onSaveAssignment}
+                              onClick={() => handleToggleAttendanceCell(p, 'c1')}
+                              aria-label={`Chủ đề 1 (${monthTopicRecords.display1}) - ${p.fullName}`}
+                              aria-pressed={isC1}
+                              className={`w-7 h-7 mx-auto rounded-lg border flex items-center justify-center transition ${
+                                isC1
+                                  ? 'bg-emerald-50 border-emerald-300/90 text-emerald-700 dark:bg-emerald-950/65 dark:border-emerald-700 dark:text-emerald-300'
+                                  : 'bg-slate-50/70 border-slate-200/80 text-transparent dark:bg-slate-800/50 dark:border-slate-700/80'
+                              } ${
+                                canEdit && onSaveAssignment
+                                  ? 'cursor-pointer active:scale-95'
+                                  : 'cursor-default opacity-80'
                               }`}
                             >
-                              {EDU_CMS_STAGE_LABELS[p.stage]}
-                            </span>
-                            {canEdit && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => openEditModal(p)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
-                                  aria-label={`Sửa ${p.fullName}`}
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setConfirmDelete({
-                                      title: `Xóa hồ sơ "${p.fullName}" khỏi CMS?`,
-                                      onConfirm: () => onDeleteCmsProfile(p.id),
-                                    })
-                                  }
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
-                                  aria-label={`Xóa ${p.fullName}`}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </div>
+                              {isC1 && <Check className="w-3.5 h-3.5 stroke-[2.75]" />}
+                            </button>
+                          </td>
 
-                        <div className="grid grid-cols-3 gap-1.5">
-                          <button
-                            type="button"
-                            disabled={!canEdit || savingC1 || !onSaveAssignment}
-                            onClick={() => handleToggleAttendanceCell(p, 'c1')}
-                            aria-pressed={isC1}
-                            className={`h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
-                              isC1
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
-                                : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
-                            }`}
-                          >
-                            {isC1 && <Check className="w-3 h-3 stroke-[2.75] shrink-0" />}
-                            <span>{isC1 ? 'CĐ1 · Tham dự' : 'CĐ 1'}</span>
-                          </button>
+                          {/* CĐ2 */}
+                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                            <button
+                              type="button"
+                              disabled={!canEdit || savingC2 || !onSaveAssignment}
+                              onClick={() => handleToggleAttendanceCell(p, 'c2')}
+                              aria-label={`Chủ đề 2 (${monthTopicRecords.display2}) - ${p.fullName}`}
+                              aria-pressed={isC2}
+                              className={`w-7 h-7 mx-auto rounded-lg border flex items-center justify-center transition ${
+                                isC2
+                                  ? 'bg-emerald-50 border-emerald-300/90 text-emerald-700 dark:bg-emerald-950/65 dark:border-emerald-700 dark:text-emerald-300'
+                                  : 'bg-slate-50/70 border-slate-200/80 text-transparent dark:bg-slate-800/50 dark:border-slate-700/80'
+                              } ${
+                                canEdit && onSaveAssignment
+                                  ? 'cursor-pointer active:scale-95'
+                                  : 'cursor-default opacity-80'
+                              }`}
+                            >
+                              {isC2 && <Check className="w-3.5 h-3.5 stroke-[2.75]" />}
+                            </button>
+                          </td>
 
-                          <button
-                            type="button"
-                            disabled={!canEdit || savingC2 || !onSaveAssignment}
-                            onClick={() => handleToggleAttendanceCell(p, 'c2')}
-                            aria-pressed={isC2}
-                            className={`h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
-                              isC2
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
-                                : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
-                            }`}
-                          >
-                            {isC2 && <Check className="w-3 h-3 stroke-[2.75] shrink-0" />}
-                            <span>{isC2 ? 'CĐ2 · Tham dự' : 'CĐ 2'}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={!canEdit || savingVisit || !onSaveAssignment}
-                            onClick={() => handleToggleAttendanceCell(p, 'visit')}
-                            aria-pressed={isVisited}
-                            className={`h-9 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-55 ${
-                              isVisited
-                                ? 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/60 dark:border-blue-800 dark:text-blue-300'
-                                : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400'
-                            }`}
-                          >
-                            <span>{isVisited ? 'Thăm: O' : 'Thăm viếng'}</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                          {/* TV */}
+                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                            <button
+                              type="button"
+                              disabled={!canEdit || savingVisit || !onSaveAssignment}
+                              onClick={() => handleToggleAttendanceCell(p, 'visit')}
+                              aria-label={`Thăm viếng - ${p.fullName}`}
+                              aria-pressed={isVisited}
+                              className={`w-7 h-7 mx-auto rounded-full border flex items-center justify-center text-[11px] font-black transition ${
+                                isVisited
+                                  ? 'bg-blue-50 border-blue-300/90 text-blue-700 dark:bg-blue-950/65 dark:border-blue-700 dark:text-blue-300'
+                                  : 'bg-slate-50/70 border-slate-200/80 text-transparent dark:bg-slate-800/50 dark:border-slate-700/80'
+                              } ${
+                                canEdit && onSaveAssignment
+                                  ? 'cursor-pointer active:scale-95'
+                                  : 'cursor-default opacity-80'
+                              }`}
+                            >
+                              {isVisited ? 'O' : ''}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
 
               {/* DESKTOP SPREADSHEET TABLE (>= md) — MODERN HARMONIZED SAAS PALETTE */}
@@ -1708,7 +1783,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           {/* LEVER (soft rounded inner chip dropdown) */}
                           <td className="p-1.5 border-r border-slate-200/60 dark:border-slate-800/70 relative">
                             <div
-                              ref={isLevelOpen ? levelMenuRef : null}
+                              data-cms-popover
                               className="relative h-full"
                             >
                               <button
@@ -2744,6 +2819,74 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* MOBILE MEMBER ACTION SHEET */}
+      {mobileActionProfile && (
+        <div
+          onClick={() => setMobileActionProfile(null)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-slate-950/55 backdrop-blur-[1px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl p-4 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                  {mobileActionProfile.fullName}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  {mobileActionProfile.companyCode} · KV {mobileActionProfile.areaCode || '—'} ·{' '}
+                  {EDU_CMS_STAGE_LABELS[mobileActionProfile.stage]}
+                </div>
+                {mobileActionProfile.note && (
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                    Ghi chú: {mobileActionProfile.note}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileActionProfile(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = mobileActionProfile;
+                  setMobileActionProfile(null);
+                  openEditModal(target);
+                }}
+                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Sửa hồ sơ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = mobileActionProfile;
+                  setMobileActionProfile(null);
+                  setConfirmDelete({
+                    title: `Xóa hồ sơ "${target.fullName}" khỏi CMS?`,
+                    onConfirm: () => onDeleteCmsProfile(target.id),
+                  });
+                }}
+                className="h-9 px-3 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/50 text-xs font-bold text-rose-700 dark:text-rose-300 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Xóa hồ sơ</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
