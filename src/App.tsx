@@ -1186,7 +1186,13 @@ export default function App() {
       showNotification(msg.split('\n')[0]);
     };
 
-    const verifyFromServer = async (cachedDocData?: Omit<UserAccount, 'id'>, cachedDocId?: string) => {
+    let retryTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const verifyFromServer = async (
+      cachedDocData?: Omit<UserAccount, 'id'>,
+      cachedDocId?: string,
+      attempt = 0
+    ) => {
       if (cancelled || settled || serverCheckInFlight) return;
       serverCheckInFlight = true;
       try {
@@ -1207,6 +1213,16 @@ export default function App() {
         if (isOfflineError && cachedDocData && cachedDocId) {
           clearTimeout(timeoutId);
           applyProfileData(cachedDocData, cachedDocId);
+        } else if (
+          isOfflineError &&
+          attempt < 1 &&
+          (typeof navigator === 'undefined' || navigator.onLine !== false)
+        ) {
+          retryTimeoutId = setTimeout(() => {
+            if (!cancelled && !settled) {
+              void verifyFromServer(cachedDocData, cachedDocId, attempt + 1);
+            }
+          }, 1500);
         } else {
           clearTimeout(timeoutId);
           applyError(err);
@@ -1223,7 +1239,7 @@ export default function App() {
         `Quá thời gian chờ phản hồi từ Firestore (${FIRESTORE_DATABASE_ID}). Hãy kiểm tra mạng, hạn mức đọc Spark hoặc Rules trên database (${FIRESTORE_DATABASE_ID}).`
       );
       setProfileState('ERROR');
-    }, 8000);
+    }, 10000);
 
     const unsubscribe = onSnapshot(
       userRef,
@@ -1256,9 +1272,18 @@ export default function App() {
       }
     );
 
+    const handleOnlineRecover = () => {
+      if (!cancelled) {
+        setProfileRetryTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('online', handleOnlineRecover);
+
     return () => {
       cancelled = true;
       clearTimeout(timeoutId);
+      if (retryTimeoutId) clearTimeout(retryTimeoutId);
+      window.removeEventListener('online', handleOnlineRecover);
       unsubscribe();
     };
   }, [firebaseUser?.uid, profileRetryTick, formatFirestoreProfileError, showNotification]);

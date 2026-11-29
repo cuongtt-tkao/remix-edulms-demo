@@ -62,11 +62,16 @@ export function handleFirestoreError(
 }
 
 export async function testFirestoreConnection(): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'system_config', 'banner'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Firestore đang ngoại tuyến hoặc cấu hình kết nối chưa sẵn sàng.');
+    const code = String((error as { code?: string })?.code || '').toLowerCase();
+    const msg = error instanceof Error ? error.message.toLowerCase() : String(error || '').toLowerCase();
+    if (code.includes('unavailable') || msg.includes('the client is offline')) {
+      console.warn('Firestore tạm thời chưa kết nối được tới máy chủ, đang sử dụng bộ nhớ đệm cục bộ.');
     }
   }
 }

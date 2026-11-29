@@ -53,6 +53,7 @@ export const db = initializeFirestore(
   app,
   {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    experimentalForceLongPolling: true,
   },
   FIRESTORE_DATABASE_ID
 );
