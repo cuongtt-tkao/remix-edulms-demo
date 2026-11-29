@@ -26,6 +26,10 @@ import {
   Upload,
   Link2,
   Image as ImageIcon,
+  Shield,
+  MessageCircle,
+  MapPin,
+  Search,
 } from 'lucide-react';
 import {
   DailyMetricKey,
@@ -41,22 +45,27 @@ import {
   DEFAULT_HONORS_WIDGET_ORDER,
   DEFAULT_HOME_WIDGET_VISIBILITY,
   DEFAULT_LLV_WIDGET_VISIBILITY,
+  DEFAULT_CHEER_PAGE_CONFIG,
   DEFAULT_APP_LOGO_CONFIG,
   DEFAULT_APPEARANCE_CONFIG,
   HomeWidgetVisibilityConfig,
   LlvWidgetVisibilityConfig,
+  CheerAuthorDisplayMode,
+  CheerPageConfig,
   AppLogoConfig,
   HonorsWidgetId,
   FestivalEvent,
 } from '../types/edulms';
 import { AppLogoMark, APP_LOGO_PRESETS, isSafeLogoImageUrl } from './AppLogoMark';
+import { formatCheerAuthorDisplay, resolveCheerPageConfig } from '../utils/cheerPrivacy';
 
 export type AdminAppearanceSection =
   | 'SCORING'
   | 'TYPOGRAPHY'
   | 'HOME_LAYOUT'
   | 'HONORS_LAYOUT'
-  | 'LLV_LAYOUT';
+  | 'LLV_LAYOUT'
+  | 'CHEER_LAYOUT';
 
 interface AdminScoringAppearanceTabProps {
   scoringConfig: SystemScoringConfig | null;
@@ -232,6 +241,9 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
     ...DEFAULT_LLV_WIDGET_VISIBILITY,
     ...(appearanceConfig?.llvWidgets || {}),
   });
+  const [cheerConfig, setCheerConfig] = useState<CheerPageConfig>(() =>
+    resolveCheerPageConfig(appearanceConfig)
+  );
   const [logoConfig, setLogoConfig] = useState<AppLogoConfig>({
     ...DEFAULT_APP_LOGO_CONFIG,
     ...(appearanceConfig?.logo || {}),
@@ -264,6 +276,7 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
       ...DEFAULT_LLV_WIDGET_VISIBILITY,
       ...(appearanceConfig.llvWidgets || {}),
     });
+    setCheerConfig(resolveCheerPageConfig(appearanceConfig));
     setLogoConfig({
       ...DEFAULT_APP_LOGO_CONFIG,
       ...(appearanceConfig.logo || {}),
@@ -324,6 +337,7 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
     setHiddenWidgets([]);
     setHomeWidgets({ ...DEFAULT_HOME_WIDGET_VISIBILITY });
     setLlvWidgets({ ...DEFAULT_LLV_WIDGET_VISIBILITY });
+    setCheerConfig({ ...DEFAULT_CHEER_PAGE_CONFIG });
     setLogoConfig({ ...DEFAULT_APP_LOGO_CONFIG });
     onShowNotification(
       'Đã đưa cấu hình font, logo & bố cục về mặc định (bấm Lưu để áp dụng toàn trang).'
@@ -385,8 +399,12 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
         fontScale,
         widgetOrder,
         hiddenWidgets,
-        homeWidgets,
+        homeWidgets: {
+          ...homeWidgets,
+          cheerHideAuthor: cheerConfig.authorDisplayMode === 'HIDDEN',
+        },
         llvWidgets,
+        cheerConfig,
         logo: {
           preset: logoConfig.preset,
           customUrl: logoConfig.customUrl?.trim() || '',
@@ -439,7 +457,7 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* Sub-tab Selector (only shown when forcedSection is not specified) */}
       {!forcedSection && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
           {(
             [
               {
@@ -471,6 +489,17 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
                 label: '5. Trang LLV',
                 sub: llvWidgets.showWsSection ? 'Đang hiện WS' : 'Đang ẩn WS',
                 icon: CalendarDays,
+              },
+              {
+                id: 'CHEER_LAYOUT' as const,
+                label: '6. Trang Cổ vũ',
+                sub:
+                  cheerConfig.authorDisplayMode === 'FULL'
+                    ? 'Hiện tên đầy đủ'
+                    : cheerConfig.authorDisplayMode === 'ABBREVIATED'
+                    ? 'Viết tắt (N. V. A.)'
+                    : 'Ẩn danh hoàn toàn',
+                icon: Sparkles,
               },
             ]
           ).map((tab) => {
@@ -1111,49 +1140,58 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
               </div>
             </div>
 
-            {/* Tùy chọn ẩn tên người viết tin nhắn */}
-            <button
-              type="button"
-              onClick={() =>
-                setHomeWidgets((prev) => ({
-                  ...prev,
-                  cheerHideAuthor: !prev.cheerHideAuthor,
-                }))
-              }
-              className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-xl border text-left transition cursor-pointer ${
-                homeWidgets.cheerHideAuthor
-                  ? 'bg-indigo-50/70 dark:bg-indigo-950/35 border-indigo-300 dark:border-indigo-700'
-                  : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:bg-slate-100/80 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">
-                  Ẩn tên người viết tin nhắn để an toàn thông tin
+            {/* Tùy chọn hiển thị tên người viết đồng bộ với Trang Cổ vũ */}
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div>
+                  <div className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Shield className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>Bảo mật tên người viết (Đồng bộ Trang chủ &amp; Trang Cổ vũ)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Chọn nhanh chế độ hiển thị tên tác giả. Có thể tùy chỉnh chi tiết (ẩn Sion/KV, người bình luận) tại mục Giao diện → Trang Cổ vũ.
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                  Khi bật, thẻ Tin nhắn cổ vũ trên Trang chủ sẽ hiển thị dạng “Thành viên ẩn danh” thay vì họ tên và đơn vị của người viết.
-                </p>
               </div>
-              <div
-                className={`px-2.5 py-1 rounded-xl text-[10px] font-black flex items-center gap-1 shrink-0 ${
-                  homeWidgets.cheerHideAuthor
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {homeWidgets.cheerHideAuthor ? (
-                  <>
-                    <EyeOff className="w-3.5 h-3.5" />
-                    <span>ĐANG ẨN TÊN</span>
-                  </>
-                ) : (
-                  <>
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>HIỆN TÊN</span>
-                  </>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'FULL', label: 'Hiện đầy đủ', desc: 'Nguyễn Văn An' },
+                    { id: 'ABBREVIATED', label: 'Viết tắt (N. V. A.)', desc: 'N. V. A.' },
+                    { id: 'HIDDEN', label: 'Ẩn danh hoàn toàn', desc: 'Thành viên ẩn danh' },
+                  ] as Array<{ id: CheerAuthorDisplayMode; label: string; desc: string }>
+                ).map((modeOpt) => {
+                  const active = cheerConfig.authorDisplayMode === modeOpt.id;
+                  return (
+                    <button
+                      key={modeOpt.id}
+                      type="button"
+                      onClick={() => {
+                        setCheerConfig((prev) => ({ ...prev, authorDisplayMode: modeOpt.id }));
+                        setHomeWidgets((prev) => ({
+                          ...prev,
+                          cheerHideAuthor: modeOpt.id === 'HIDDEN',
+                        }));
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        active
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-300'
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold">{modeOpt.label}</div>
+                      <div
+                        className={`text-[10px] mt-0.5 ${
+                          active ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        VD: {modeOpt.desc}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            </button>
+            </div>
           </div>
 
           {renderSaveAppearanceFooter()}
@@ -1377,6 +1415,317 @@ export const AdminScoringAppearanceTab: React.FC<AdminScoringAppearanceTabProps>
           {renderSaveAppearanceFooter()}
         </div>
       )}
+
+      {/* SUB-TAB 6: CHEER PAGE PRIVACY & APPEARANCE */}
+      {subTab === 'CHEER_LAYOUT' && (() => {
+        const previewPostAuthor = formatCheerAuthorDisplay(
+          {
+            name: 'Nguyễn Văn An',
+            companyCode: 'Sion A',
+            areaCode: '1',
+          },
+          cheerConfig
+        );
+        const previewCommentAuthor = formatCheerAuthorDisplay(
+          {
+            name: 'Trần Thị Bình',
+            companyCode: 'Sion B',
+            areaCode: '2',
+            isComment: true,
+          },
+          cheerConfig
+        );
+        const isMaskedMode = cheerConfig.authorDisplayMode !== 'FULL';
+
+        return (
+          <div className="rounded-3xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>An toàn thông tin — Trang Nhật ký &amp; Cổ vũ</span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                  Cấu hình Ẩn / Viết tắt Tên trên Trang Cổ vũ
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Đồng bộ trên cả Trang Nhật ký &amp; Cổ vũ và khối Tin nhắn cổ vũ ở Trang chủ. Khi bật Viết tắt hoặc Ẩn danh, hệ thống tự động tắt tìm kiếm theo tên thật và thay thế ảnh đại diện thật.
+                </p>
+              </div>
+            </div>
+
+            {/* 1. Chọn chế độ hiển thị tên người đăng */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                1. Chế độ hiển thị tên người đăng bài
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {(
+                  [
+                    {
+                      id: 'FULL' as const,
+                      title: 'Hiện đầy đủ',
+                      badge: 'Công khai',
+                      desc: 'Hiện đầy đủ họ tên và ảnh đại diện gốc của người đăng bài.',
+                      example: 'Nguyễn Văn An',
+                      icon: Eye,
+                    },
+                    {
+                      id: 'ABBREVIATED' as const,
+                      title: 'Viết tắt toàn bộ (N. V. A.)',
+                      badge: 'Bảo mật vừa',
+                      desc: 'Viết tắt tất cả các chữ cái đầu (N. V. A.) và đổi ảnh đại diện sang vòng tròn chữ cái.',
+                      example: 'N. V. A.',
+                      icon: Type,
+                    },
+                    {
+                      id: 'HIDDEN' as const,
+                      title: 'Ẩn danh hoàn toàn',
+                      badge: 'Bảo mật cao',
+                      desc: 'Ẩn tên thành “Thành viên ẩn danh” và thay ảnh đại diện bằng biểu tượng khiên bảo mật.',
+                      example: 'Thành viên ẩn danh',
+                      icon: Shield,
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const Icon = opt.icon;
+                  const active = cheerConfig.authorDisplayMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setCheerConfig((prev) => ({ ...prev, authorDisplayMode: opt.id }));
+                        setHomeWidgets((prev) => ({
+                          ...prev,
+                          cheerHideAuthor: opt.id === 'HIDDEN',
+                        }));
+                      }}
+                      className={`p-4 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between gap-2.5 ${
+                        active
+                          ? 'bg-white dark:bg-slate-900 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
+                          : 'bg-white/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:border-indigo-300'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <div
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                                active
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">
+                              {opt.title}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0 ${
+                              active
+                                ? 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {opt.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                          {opt.desc}
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                        Hiển thị: <span className="text-indigo-600 dark:text-indigo-400">{opt.example}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Tùy chọn bảo mật bổ sung */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                2. Tùy chọn bảo mật chi tiết
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {/* Ẩn Sion & Khu vực */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheerConfig((prev) => ({
+                      ...prev,
+                      hideAuthorLocation: !prev.hideAuthorLocation,
+                    }))
+                  }
+                  className={`flex items-start justify-between gap-3 p-4 rounded-2xl border text-left transition cursor-pointer ${
+                    cheerConfig.hideAuthorLocation
+                      ? 'bg-white dark:bg-slate-900 border-indigo-400 dark:border-indigo-600 shadow-2xs'
+                      : 'bg-white/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-extrabold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span>Ẩn luôn Sion &amp; Khu vực</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Khi bật Viết tắt hoặc Ẩn danh, tự động ẩn thông tin Sion, KV và khóa bộ lọc theo Sion/KV để không thể suy đoán đơn vị.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-1 rounded-xl text-[10px] font-black shrink-0 ${
+                      cheerConfig.hideAuthorLocation
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {cheerConfig.hideAuthorLocation ? 'ĐANG ẨN' : 'ĐANG HIỆN'}
+                  </span>
+                </button>
+
+                {/* Áp dụng cho bình luận */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheerConfig((prev) => ({
+                      ...prev,
+                      applyToComments: !prev.applyToComments,
+                    }))
+                  }
+                  className={`flex items-start justify-between gap-3 p-4 rounded-2xl border text-left transition cursor-pointer ${
+                    cheerConfig.applyToComments
+                      ? 'bg-white dark:bg-slate-900 border-emerald-400 dark:border-emerald-700 shadow-2xs'
+                      : 'bg-white/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-extrabold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Áp dụng cho người bình luận</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Tên và đơn vị của thành viên viết bình luận khích lệ cũng sẽ tuân theo chế độ Viết tắt / Ẩn danh giống bài đăng.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-1 rounded-xl text-[10px] font-black shrink-0 ${
+                      cheerConfig.applyToComments
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {cheerConfig.applyToComments ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                  </span>
+                </button>
+
+                {/* Nhãn Bài của bạn */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheerConfig((prev) => ({
+                      ...prev,
+                      showOwnAuthorBadge: !prev.showOwnAuthorBadge,
+                    }))
+                  }
+                  className={`flex items-start justify-between gap-3 p-4 rounded-2xl border text-left transition cursor-pointer ${
+                    cheerConfig.showOwnAuthorBadge
+                      ? 'bg-white dark:bg-slate-900 border-sky-400 dark:border-sky-700 shadow-2xs'
+                      : 'bg-white/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-extrabold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <span>Nhãn “Bài của bạn”</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Hiển thị nhãn nhỏ cho chính tác giả nhận biết bài mình đã đăng khi đang bật chế độ ẩn danh/viết tắt.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-1 rounded-xl text-[10px] font-black shrink-0 ${
+                      cheerConfig.showOwnAuthorBadge
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {cheerConfig.showOwnAuthorBadge ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* 3. Live Preview */}
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                  3. Xem trước hiển thị thực tế (Mẫu: “Nguyễn Văn An · Sion A · KV 1”)
+                </span>
+                {isMaskedMode && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-0.5 rounded-lg">
+                    <Search className="w-3 h-3" />
+                    <span>Đã tự động khóa tìm kiếm theo tên thật</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  {previewPostAuthor.avatarMode === 'SHIELD' ? (
+                    <div className="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                      <Shield className="w-4 h-4" />
+                    </div>
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                      {previewPostAuthor.monogram}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {previewPostAuthor.displayName}
+                      </span>
+                      {cheerConfig.showOwnAuthorBadge && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70">
+                          Bài của bạn
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {previewPostAuthor.locationText
+                        ? `${previewPostAuthor.locationText} · 29/11/2026`
+                        : '29/11/2026'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Bình luận mẫu
+                  </div>
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    {previewCommentAuthor.displayName}
+                    {previewCommentAuthor.companyCode && (
+                      <span className="font-normal text-slate-500 dark:text-slate-400">
+                        {` · ${previewCommentAuthor.companyCode}`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300">
+                    Amen! Rất khích lệ tinh thần anh chị em trong ngày hôm nay.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {renderSaveAppearanceFooter()}
+          </div>
+        );
+      })()}
     </div>
   );
 };

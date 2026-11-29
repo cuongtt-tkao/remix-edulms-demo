@@ -882,6 +882,22 @@ export const DEFAULT_APP_LOGO_CONFIG: AppLogoConfig = {
   customUrl: '',
 };
 
+export type CheerAuthorDisplayMode = 'FULL' | 'ABBREVIATED' | 'HIDDEN';
+
+export interface CheerPageConfig {
+  authorDisplayMode: CheerAuthorDisplayMode;
+  hideAuthorLocation: boolean;
+  applyToComments: boolean;
+  showOwnAuthorBadge: boolean;
+}
+
+export const DEFAULT_CHEER_PAGE_CONFIG: CheerPageConfig = {
+  authorDisplayMode: 'FULL',
+  hideAuthorLocation: false,
+  applyToComments: true,
+  showOwnAuthorBadge: true,
+};
+
 export interface SystemAppearanceConfig {
   id?: string;
   fontKey: AppFontKey;
@@ -890,6 +906,7 @@ export interface SystemAppearanceConfig {
   hiddenWidgets: HonorsWidgetId[];
   homeWidgets?: HomeWidgetVisibilityConfig;
   llvWidgets?: LlvWidgetVisibilityConfig;
+  cheerConfig?: CheerPageConfig;
   logo?: AppLogoConfig;
   updatedAt?: string;
   updatedBy?: string;
@@ -902,6 +919,7 @@ export const DEFAULT_APPEARANCE_CONFIG: SystemAppearanceConfig = {
   hiddenWidgets: [],
   homeWidgets: { ...DEFAULT_HOME_WIDGET_VISIBILITY },
   llvWidgets: { ...DEFAULT_LLV_WIDGET_VISIBILITY },
+  cheerConfig: { ...DEFAULT_CHEER_PAGE_CONFIG },
   logo: { ...DEFAULT_APP_LOGO_CONFIG },
 };
 

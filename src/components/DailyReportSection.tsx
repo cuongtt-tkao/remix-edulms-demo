@@ -50,6 +50,7 @@ import type { AppTab } from './Navbar';
 import { CustomSelect } from './CustomSelect';
 import { computeDailyMetricsScore, sumDailyReportMetrics, sanitizeDailyMetrics } from '../utils/scoringEngine';
 import { extractFirestoreErrorMessage } from '../utils/firestoreError';
+import { formatCheerAuthorDisplay, resolveCheerPageConfig } from '../utils/cheerPrivacy';
 
 interface DailyReportSectionProps {
   currentUser: UserAccount | null;
@@ -356,7 +357,10 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
     3,
     Math.min(120, Number(homeCfg.cheerRotateSeconds) || 10)
   );
-  const cheerHideAuthor = Boolean(homeCfg.cheerHideAuthor);
+  const cheerPrivacyCfg = useMemo(
+    () => resolveCheerPageConfig(appearanceConfig),
+    [appearanceConfig]
+  );
 
   const [cheerPage, setCheerPage] = useState(0);
   const [isCheerPaused, setIsCheerPaused] = useState(false);
@@ -399,14 +403,6 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
     homeCfg.showCheerTicker ||
     homeCfg.showProgressShowcase ||
     homeCfg.showFeatureCards;
-
-  const getAuthorInitials = (name?: string) => {
-    const clean = (name || '').trim();
-    if (!clean) return 'TV';
-    const parts = clean.split(/\s+/);
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
-  };
 
   return (
     <section id="entry-section" className="max-w-5xl mx-auto w-full space-y-2.5 sm:space-y-4">
@@ -1126,6 +1122,15 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
                         },
                       ];
                       const accent = ACCENT_STYLES[idx % ACCENT_STYLES.length];
+                      const authorInfo = formatCheerAuthorDisplay(
+                        {
+                          name: cheer.authorName,
+                          avatarUrl: cheer.authorAvatar,
+                          companyCode: cheer.companyCode,
+                          areaCode: cheer.areaCode,
+                        },
+                        cheerPrivacyCfg
+                      );
 
                       return (
                         <div
@@ -1137,10 +1142,10 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
                           <div
                             className={`w-8 h-8 rounded-full bg-gradient-to-br ${accent.avatar} flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5 shadow-xs transition-transform duration-200 group-hover:scale-105`}
                           >
-                            {cheerHideAuthor ? (
+                            {authorInfo.avatarMode === 'SHIELD' ? (
                               <Shield className="w-3.5 h-3.5" />
                             ) : (
-                              <span>{getAuthorInitials(cheer.authorName)}</span>
+                              <span>{authorInfo.monogram}</span>
                             )}
                           </div>
 
@@ -1157,30 +1162,17 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
                               </p>
                             )}
                             <div className="text-[11px] truncate flex items-center gap-1.5">
-                              {cheerHideAuthor ? (
-                                <>
-                                  <span className={`font-bold ${accent.meta}`}>
-                                    Thành viên ẩn danh
-                                  </span>
-                                  {cheer.date && (
-                                    <>
-                                      <span aria-hidden="true" className="text-slate-400">·</span>
-                                      <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                                        {cheer.date}
-                                      </span>
-                                    </>
-                                  )}
-                                </>
-                              ) : (
-                                <span className="text-slate-700 dark:text-slate-200 font-semibold">
-                                  <span className={`font-bold ${accent.meta}`}>
-                                    {cheer.authorName}
-                                  </span>
-                                  {' · '}
-                                  {cheer.companyCode}
-                                  {cheer.areaCode ? ` · KV ${cheer.areaCode}` : ''}
+                              <span className="text-slate-700 dark:text-slate-200 font-semibold truncate">
+                                <span className={`font-bold ${accent.meta}`}>
+                                  {authorInfo.displayName}
                                 </span>
-                              )}
+                                {authorInfo.locationText ? ` · ${authorInfo.locationText}` : ''}
+                                {!authorInfo.showLocation && cheer.date ? (
+                                  <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+                                    {` · ${cheer.date}`}
+                                  </span>
+                                ) : null}
+                              </span>
                             </div>
                           </div>
 

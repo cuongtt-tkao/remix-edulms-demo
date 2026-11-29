@@ -123,6 +123,7 @@ export type AdminSectionId =
   | 'APPEARANCE_HOME'
   | 'APPEARANCE_LLV'
   | 'APPEARANCE_HONORS'
+  | 'APPEARANCE_CHEER'
   | 'CLUSTERS'
   | 'COMPANIES'
   | 'REGIONS'
@@ -1142,6 +1143,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       { id: 'APPEARANCE_HOME' as AdminSectionId, label: 'Bố cục Trang chủ', icon: Home },
                       { id: 'APPEARANCE_LLV' as AdminSectionId, label: 'Bố cục trang LLV', icon: CalendarDays },
                       { id: 'APPEARANCE_HONORS' as AdminSectionId, label: 'Bảng Vinh danh', icon: LayoutGrid },
+                      { id: 'APPEARANCE_CHEER' as AdminSectionId, label: 'Trang Cổ vũ', icon: Sparkles },
                     ],
                   },
                 ]
@@ -4215,6 +4217,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {activeTab === 'APPEARANCE_HONORS' && (
           <AdminScoringAppearanceTab
             forcedSection="HONORS_LAYOUT"
+            scoringConfig={scoringConfig}
+            appearanceConfig={appearanceConfig}
+            activeEvent={activeEvent}
+            onSaveScoringConfig={onSaveScoringConfig || (async () => {})}
+            onSaveAppearanceConfig={onSaveAppearanceConfig || (async () => {})}
+            onShowNotification={onShowNotification}
+          />
+        )}
+
+        {/* TAB: BỐ CỤC & BẢO MẬT TRANG CỔ VŨ (NHÓM 2) */}
+        {activeTab === 'APPEARANCE_CHEER' && (
+          <AdminScoringAppearanceTab
+            forcedSection="CHEER_LAYOUT"
             scoringConfig={scoringConfig}
             appearanceConfig={appearanceConfig}
             activeEvent={activeEvent}

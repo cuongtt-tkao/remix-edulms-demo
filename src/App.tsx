@@ -50,6 +50,7 @@ import {
   DEFAULT_APPEARANCE_CONFIG,
   DEFAULT_HOME_WIDGET_VISIBILITY,
   DEFAULT_LLV_WIDGET_VISIBILITY,
+  DEFAULT_CHEER_PAGE_CONFIG,
   DEFAULT_APP_LOGO_CONFIG,
   APP_FONT_OPTIONS,
   DEFAULT_HONORS_WIDGET_ORDER,
@@ -2904,6 +2905,7 @@ export default function App() {
         hiddenWidgets: config.hiddenWidgets,
         homeWidgets: config.homeWidgets || DEFAULT_HOME_WIDGET_VISIBILITY,
         llvWidgets: config.llvWidgets || DEFAULT_LLV_WIDGET_VISIBILITY,
+        cheerConfig: config.cheerConfig || DEFAULT_CHEER_PAGE_CONFIG,
         logo: config.logo || DEFAULT_APP_LOGO_CONFIG,
         updatedBy: effectiveCurrentUser?.fullName || 'Admin',
         updatedAt: new Date().toISOString(),
@@ -6546,6 +6548,7 @@ export default function App() {
                 companies={effectiveCompanies}
                 areas={effectiveAreas}
                 vocabularyConfig={vocabularyConfig}
+                appearanceConfig={appearanceConfig}
                 onAddHuongKhi={handleAddHuongKhi}
                 onDeleteHuongKhi={handleDeleteHuongKhi}
                 onAddTurboJournal={effectiveCurrentUser ? handleAddTurboJournal : undefined}
