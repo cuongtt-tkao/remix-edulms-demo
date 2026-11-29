@@ -1368,64 +1368,95 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
             </div>
           ) : (
             <>
-              {/* MOBILE COMPACT 1-LINE TABLE (< md) — NO HORIZONTAL SCROLL */}
+              {/* MOBILE COMPACT 1-LINE TABLE (< md) — STICKY HEADER + NO HORIZONTAL SCROLL */}
               <div className="md:hidden">
-                {/* Mobile Soft Summary Strip */}
-                <div className="bg-rose-50/90 dark:bg-rose-950/45 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-3 py-1.5 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
-                  <span>SL: {liveCounts.total}</span>
-                  <div className="flex items-center gap-3">
-                    <span>CĐ 1: {liveCounts.c1}</span>
-                    <span>CĐ 2: {liveCounts.c2}</span>
-                    <span>TV: {liveCounts.visit}</span>
+                <div className="sticky top-16 z-20 bg-white dark:bg-slate-900 shadow-xs border-b border-slate-200/80 dark:border-slate-800">
+                  {/* Mobile Soft Summary Strip */}
+                  <div className="bg-rose-50/95 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-2.5 py-1 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
+                    <span>SL: {liveCounts.total}</span>
+                    <div className="flex items-center gap-2.5">
+                      <span>CĐ1: {liveCounts.c1}</span>
+                      <span>CĐ2: {liveCounts.c2}</span>
+                      <span>Thăm: {liveCounts.visit}</span>
+                    </div>
                   </div>
-                </div>
 
-                {/* Topic Titles Bar on Mobile */}
-                <div className="bg-slate-50/90 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-200">
-                  <div className="min-w-0 flex-1 truncate">
-                    <strong>CĐ1:</strong> {monthTopicRecords.subtitle1 || 'Chủ đề 1'}
-                    <span className="mx-1.5 text-slate-400">·</span>
-                    <strong>CĐ2:</strong> {monthTopicRecords.subtitle2 || 'Chủ đề 2'}
+                  {/* Sticky Topic Titles Bar on Mobile — rõ tên Chủ đề 1 & Chủ đề 2 khi cuộn */}
+                  <div className="bg-slate-50/95 dark:bg-slate-800/85 border-b border-slate-200/80 dark:border-slate-800 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-200">
+                    <div className="min-w-0 flex-1 space-y-0.5 leading-snug">
+                      <div className="truncate">
+                        <strong className="text-rose-700 dark:text-rose-300">CĐ1:</strong>{' '}
+                        <span className="font-semibold">
+                          {monthTopicRecords.subtitle1 || 'Chủ đề 1'}
+                        </span>
+                      </div>
+                      <div className="truncate">
+                        <strong className="text-rose-700 dark:text-rose-300">CĐ2:</strong>{' '}
+                        <span className="font-semibold">
+                          {monthTopicRecords.subtitle2 || 'Chủ đề 2'}
+                        </span>
+                      </div>
+                    </div>
+                    {canManageTemplates && onSaveTopic && (
+                      <button
+                        type="button"
+                        onClick={openMonthTopicsModal}
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 cursor-pointer shrink-0"
+                        aria-label="Sửa tên 2 chủ đề tháng"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
-                  {canManageTemplates && onSaveTopic && (
-                    <button
-                      type="button"
-                      onClick={openMonthTopicsModal}
-                      className="p-1 rounded-md text-slate-500 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 cursor-pointer shrink-0"
-                      aria-label="Sửa tên 2 chủ đề tháng"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+
+                  {/* Sticky Mobile Column Header */}
+                  <table className="w-full table-fixed border-collapse text-[10px]">
+                    <colgroup>
+                      <col />
+                      <col className="w-[34px]" />
+                      <col className="w-[42px]" />
+                      <col className="w-[38px]" />
+                      <col className="w-[38px]" />
+                      <col className="w-[42px]" />
+                    </colgroup>
+                    <thead>
+                      <tr className="bg-slate-100/95 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
+                        <th className="py-1.5 pl-2.5 pr-1 text-left">Họ tên</th>
+                        <th className="py-1.5 px-0.5 text-center border-l border-slate-200/70 dark:border-slate-700/70">
+                          KV
+                        </th>
+                        <th className="py-1.5 px-0.5 text-center border-l border-slate-200/70 dark:border-slate-700/70 text-indigo-800 dark:text-indigo-200">
+                          Lv
+                        </th>
+                        <th
+                          className="py-1.5 px-0.5 text-center border-l border-slate-200/70 dark:border-slate-700/70 text-rose-800 dark:text-rose-200"
+                          title={monthTopicRecords.display1}
+                        >
+                          CĐ1
+                        </th>
+                        <th
+                          className="py-1.5 px-0.5 text-center border-l border-slate-200/70 dark:border-slate-700/70 text-rose-800 dark:text-rose-200"
+                          title={monthTopicRecords.display2}
+                        >
+                          CĐ2
+                        </th>
+                        <th className="py-1.5 px-0.5 text-center border-l border-slate-200/70 dark:border-slate-700/70 text-amber-800 dark:text-amber-200">
+                          Thăm
+                        </th>
+                      </tr>
+                    </thead>
+                  </table>
                 </div>
 
                 <table className="w-full table-fixed border-collapse text-[11px]">
-                  <thead>
-                    <tr className="bg-slate-50/95 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200/80 dark:border-slate-800 text-[10px]">
-                      <th className="py-2 pl-2.5 pr-1 text-left">Họ tên</th>
-                      <th className="w-[42px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70">
-                        KV
-                      </th>
-                      <th className="w-[46px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-indigo-800 dark:text-indigo-200">
-                        Lv
-                      </th>
-                      <th
-                        className="w-[38px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-rose-800 dark:text-rose-200"
-                        title={monthTopicRecords.display1}
-                      >
-                        CĐ1
-                      </th>
-                      <th
-                        className="w-[38px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-rose-800 dark:text-rose-200"
-                        title={monthTopicRecords.display2}
-                      >
-                        CĐ2
-                      </th>
-                      <th className="w-[36px] py-2 px-0.5 text-center border-l border-slate-200/60 dark:border-slate-800/70 text-amber-800 dark:text-amber-200">
-                        TV
-                      </th>
-                    </tr>
-                  </thead>
+                  <colgroup>
+                    <col />
+                    <col className="w-[34px]" />
+                    <col className="w-[42px]" />
+                    <col className="w-[38px]" />
+                    <col className="w-[38px]" />
+                    <col className="w-[42px]" />
+                  </colgroup>
                   <tbody>
                     {displayedProfiles.map((p, idx) => {
                       const canEdit = canModifyProfile(p);
@@ -1463,7 +1494,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                 <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                                   {idx + 1}.
                                 </span>
-                                <span className="text-[12px] font-semibold text-slate-900 dark:text-white truncate">
+                                <span className="text-[11.5px] font-semibold text-slate-900 dark:text-white truncate">
                                   {p.fullName}
                                 </span>
                               </button>
@@ -1472,7 +1503,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                 <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                                   {idx + 1}.
                                 </span>
-                                <span className="text-[12px] font-semibold text-slate-900 dark:text-white truncate">
+                                <span className="text-[11.5px] font-semibold text-slate-900 dark:text-white truncate">
                                   {p.fullName}
                                 </span>
                               </div>
@@ -1482,7 +1513,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           {/* KV */}
                           <td className="py-1.5 px-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                             <span
-                              className={`inline-flex items-center justify-center max-w-full px-1.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap truncate tabular-nums ${getAreaBadgeClass(
+                              className={`inline-flex items-center justify-center max-w-full px-1 py-0.5 rounded-full text-[9.5px] font-bold border whitespace-nowrap truncate tabular-nums ${getAreaBadgeClass(
                                 p.areaCode
                               )}`}
                             >
@@ -1491,7 +1522,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           </td>
 
                           {/* Lv */}
-                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60 relative">
+                          <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60 relative">
                             <div data-cms-popover className="relative">
                               <button
                                 type="button"
@@ -1500,7 +1531,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                                   canEdit &&
                                   setOpenLevelMenuProfileId((cur) => (cur === p.id ? null : p.id))
                                 }
-                                className={`w-full h-7 px-0.5 rounded-md border flex items-center justify-center text-[10px] font-bold whitespace-nowrap transition ${
+                                className={`w-full h-7 px-0.5 rounded-md border flex items-center justify-center text-[9.5px] font-bold whitespace-nowrap transition ${
                                   LEVEL_CELL_STYLES[p.stage]
                                 } ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}
                               >
@@ -1536,7 +1567,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           </td>
 
                           {/* CĐ1 */}
-                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                          <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                             <button
                               type="button"
                               disabled={!canEdit || savingC1 || !onSaveAssignment}
@@ -1558,7 +1589,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           </td>
 
                           {/* CĐ2 */}
-                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                          <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                             <button
                               type="button"
                               disabled={!canEdit || savingC2 || !onSaveAssignment}
@@ -1579,8 +1610,8 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                             </button>
                           </td>
 
-                          {/* TV */}
-                          <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                          {/* Thăm */}
+                          <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                             <button
                               type="button"
                               disabled={!canEdit || savingVisit || !onSaveAssignment}
@@ -1608,9 +1639,9 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
               </div>
 
               {/* DESKTOP SPREADSHEET TABLE (>= md) — MODERN HARMONIZED SAAS PALETTE */}
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden md:block overflow-x-auto xl:overflow-x-clip">
                 <table className="w-full border-collapse text-xs">
-                  <thead>
+                  <thead className="xl:sticky xl:top-16 xl:z-20 bg-white dark:bg-slate-900 shadow-2xs">
                     {/* Column Header Row */}
                     <tr className="text-center font-bold border-b border-slate-200/80 dark:border-slate-800">
                       <th className="w-12 py-2.5 px-2 bg-slate-50/95 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-r border-slate-200/70 dark:border-slate-800">

@@ -1382,62 +1382,84 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
             ) : (
               <>
                 {/* ========================================================= */}
-                {/* MOBILE COMPACT 1-LINE TABLE (< md) — ZERO HORIZONTAL SCROLL*/}
+                {/* MOBILE COMPACT 1-LINE TABLE (< md) — STICKY HEADER        */}
                 {/* ========================================================= */}
                 <div className="md:hidden">
-                  {/* Soft Dual Progress Header Bar */}
-                  <div className="grid grid-cols-2 rounded-t-[15px] overflow-hidden border-b border-slate-200/80 dark:border-slate-800 text-xs font-extrabold tabular-nums">
-                    <div className="bg-blue-50/90 dark:bg-blue-950/45 px-3 py-2 text-center border-r border-slate-200/70 dark:border-slate-800">
-                      <div className="text-blue-800 dark:text-blue-200">
-                        Tham gia: {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                  <div className="sticky top-16 z-20 bg-white dark:bg-slate-900 shadow-xs border-b border-slate-200/80 dark:border-slate-800">
+                    {/* Soft Dual Progress Header Bar */}
+                    <div className="grid grid-cols-2 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold tabular-nums">
+                      <div className="bg-blue-50/95 dark:bg-blue-950/60 px-2 py-1.5 text-center border-r border-slate-200/70 dark:border-slate-800">
+                        <span className="text-blue-800 dark:text-blue-200">
+                          Tham gia: {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                        </span>{' '}
+                        <span className="text-[10px] font-semibold text-blue-600/90 dark:text-blue-300/85">
+                          ({analyticsSummary.totalRow.participatedCount}/
+                          {analyticsSummary.totalRow.stageSlotsCount})
+                        </span>
                       </div>
-                      <div className="text-[10px] font-semibold text-blue-600/90 dark:text-blue-300/85">
-                        {analyticsSummary.totalRow.participatedCount}/
-                        {analyticsSummary.totalRow.stageSlotsCount} lượt
+                      <div className="bg-emerald-50/95 dark:bg-emerald-950/60 px-2 py-1.5 text-center">
+                        <span className="text-emerald-800 dark:text-emerald-200">
+                          Hoàn thành: {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                        </span>{' '}
+                        <span className="text-[10px] font-semibold text-emerald-600/90 dark:text-emerald-300/85">
+                          ({analyticsSummary.totalRow.completedCount}/
+                          {analyticsSummary.totalRow.stageSlotsCount})
+                        </span>
                       </div>
                     </div>
-                    <div className="bg-emerald-50/90 dark:bg-emerald-950/45 px-3 py-2 text-center">
-                      <div className="text-emerald-800 dark:text-emerald-200">
-                        Hoàn thành: {formatEduPercent(analyticsSummary.totalRow.completedRate)}
-                      </div>
-                      <div className="text-[10px] font-semibold text-emerald-600/90 dark:text-emerald-300/85">
-                        {analyticsSummary.totalRow.completedCount}/
-                        {analyticsSummary.totalRow.stageSlotsCount} lượt
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Mobile Soft Teal Strip */}
-                  <div className="bg-teal-50/85 dark:bg-teal-950/40 text-teal-900 dark:text-teal-100 border-b border-teal-200/70 dark:border-teal-900/60 px-3 py-1.5 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
-                    <span>DANH SÁCH LMS ({managementRows.length})</span>
-                    <span>
-                      {sheetStageFilter === 'ALL'
-                        ? 'GĐ hiện tại (1–12)'
-                        : getLmsStageWeekLabel(sheetStageFilter)}
-                    </span>
+                    {/* Mobile Soft Teal Strip */}
+                    <div className="bg-teal-50/95 dark:bg-teal-950/60 text-teal-900 dark:text-teal-100 border-b border-teal-200/70 dark:border-teal-900/60 px-2.5 py-1 flex items-center justify-between text-[10.5px] font-extrabold tabular-nums">
+                      <span>DANH SÁCH LMS ({managementRows.length})</span>
+                      <span>
+                        {sheetStageFilter === 'ALL'
+                          ? 'GĐ hiện tại (1–12)'
+                          : getLmsStageWeekLabel(sheetStageFilter)}
+                      </span>
+                    </div>
+
+                    {/* Sticky Mobile Column Header */}
+                    <table className="w-full table-fixed border-collapse text-[10px]">
+                      <colgroup>
+                        <col />
+                        <col className="w-[30px]" />
+                        <col className="w-[36px]" />
+                        <col className="w-[26px]" />
+                        <col className="w-[66px]" />
+                        <col className="w-[76px]" />
+                      </colgroup>
+                      <thead>
+                        <tr className="bg-teal-50/90 dark:bg-teal-950/50 text-teal-950 dark:text-teal-100 font-extrabold">
+                          <th className="py-1.5 pl-2 pr-1 text-left">Họ tên</th>
+                          <th className="py-1.5 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50">
+                            KV
+                          </th>
+                          <th className="py-1.5 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50">
+                            Lv
+                          </th>
+                          <th className="py-1.5 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50">
+                            GĐ
+                          </th>
+                          <th className="py-1.5 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50 text-blue-800 dark:text-blue-200 whitespace-nowrap">
+                            Tham gia
+                          </th>
+                          <th className="py-1.5 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50 text-emerald-800 dark:text-emerald-200 whitespace-nowrap">
+                            Hoàn thành
+                          </th>
+                        </tr>
+                      </thead>
+                    </table>
                   </div>
 
                   <table className="w-full table-fixed border-collapse text-[11px]">
-                    <thead>
-                      <tr className="bg-teal-50/60 dark:bg-teal-950/25 text-teal-950 dark:text-teal-100 font-extrabold border-b border-teal-200/70 dark:border-teal-900/60 text-[10px]">
-                        <th className="py-2 pl-2.5 pr-1 text-left">Họ tên</th>
-                        <th className="w-[40px] py-2 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50">
-                          KV
-                        </th>
-                        <th className="w-[42px] py-2 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50">
-                          Lv
-                        </th>
-                        <th className="w-[38px] py-2 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50">
-                          GĐ
-                        </th>
-                        <th className="w-[36px] py-2 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50 text-blue-800 dark:text-blue-200">
-                          TG
-                        </th>
-                        <th className="w-[36px] py-2 px-0.5 text-center border-l border-teal-200/60 dark:border-teal-900/50 text-emerald-800 dark:text-emerald-200">
-                          HT
-                        </th>
-                      </tr>
-                    </thead>
+                    <colgroup>
+                      <col />
+                      <col className="w-[30px]" />
+                      <col className="w-[36px]" />
+                      <col className="w-[26px]" />
+                      <col className="w-[66px]" />
+                      <col className="w-[76px]" />
+                    </colgroup>
                     <tbody>
                       {managementRows.map((row, idx) => {
                         const editable = canModifyRow(row);
@@ -1462,28 +1484,28 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                             key={row.rowKey}
                             className="border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                           >
-                            {/* Họ tên (1 dòng; chạm để Sửa/Xóa nếu có quyền) */}
-                            <td className="py-1.5 pl-2.5 pr-1 min-w-0">
+                            {/* Họ tên (ngắn gọn 1 dòng; chạm để mở chi tiết & Sửa/Xóa) */}
+                            <td className="py-1.5 pl-2 pr-1 min-w-0">
                               {editable ? (
                                 <button
                                   type="button"
                                   onClick={() => setMobileActionRow(row)}
-                                  className="w-full min-w-0 flex items-center gap-1 text-left cursor-pointer active:opacity-70"
+                                  className="w-full min-w-0 flex items-center gap-0.5 text-left cursor-pointer active:opacity-70"
                                   aria-label={`Thao tác với ${row.name}`}
                                 >
-                                  <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
+                                  <span className="text-[9.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                                     {idx + 1}.
                                   </span>
-                                  <span className="text-[12px] font-semibold text-slate-900 dark:text-white truncate">
+                                  <span className="text-[11px] font-semibold text-slate-900 dark:text-white truncate">
                                     {row.name}
                                   </span>
                                 </button>
                               ) : (
-                                <div className="w-full min-w-0 flex items-center gap-1">
-                                  <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
+                                <div className="w-full min-w-0 flex items-center gap-0.5">
+                                  <span className="text-[9.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                                     {idx + 1}.
                                   </span>
-                                  <span className="text-[12px] font-semibold text-slate-900 dark:text-white truncate">
+                                  <span className="text-[11px] font-semibold text-slate-900 dark:text-white truncate">
                                     {row.name}
                                   </span>
                                 </div>
@@ -1493,7 +1515,7 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                             {/* KV */}
                             <td className="py-1.5 px-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                               <span
-                                className={`inline-flex items-center justify-center max-w-full px-1.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap truncate tabular-nums ${getAreaBadgeClass(
+                                className={`inline-flex items-center justify-center max-w-full px-1 py-0.5 rounded-full text-[9px] font-bold border whitespace-nowrap truncate tabular-nums ${getAreaBadgeClass(
                                   row.areaCode
                                 )}`}
                               >
@@ -1502,7 +1524,7 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                             </td>
 
                             {/* Lv */}
-                            <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60 relative">
+                            <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60 relative">
                               <div data-lms-popover className="relative">
                                 <button
                                   type="button"
@@ -1514,7 +1536,7 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                       cur === row.rowKey ? null : row.rowKey
                                     );
                                   }}
-                                  className={`w-full h-7 px-0.5 rounded-md border text-[10px] font-bold flex items-center justify-center whitespace-nowrap transition ${
+                                  className={`w-full h-7 px-0.5 rounded-md border text-[9.5px] font-bold flex items-center justify-center whitespace-nowrap transition ${
                                     LEVEL_CELL_STYLES[row.level]
                                   } ${editable ? 'cursor-pointer' : 'cursor-default'}`}
                                 >
@@ -1548,7 +1570,7 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                             </td>
 
                             {/* GĐ */}
-                            <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60 relative">
+                            <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60 relative">
                               <div data-lms-popover className="relative">
                                 <button
                                   type="button"
@@ -1559,7 +1581,7 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                     );
                                   }}
                                   aria-label={`Chọn giai đoạn cho ${row.name}`}
-                                  className={`w-full h-7 px-0.5 rounded-md border text-[11px] font-extrabold flex items-center justify-center cursor-pointer tabular-nums ${
+                                  className={`w-full h-7 px-0.5 rounded-md border text-[10.5px] font-extrabold flex items-center justify-center cursor-pointer tabular-nums ${
                                     STAGE_CELL_STYLES[activeStageNum]
                                   }`}
                                 >
@@ -1615,8 +1637,8 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                               </div>
                             </td>
 
-                            {/* TG */}
-                            <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                            {/* Tham gia */}
+                            <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                               <button
                                 type="button"
                                 disabled={!editable || savingStage}
@@ -1625,10 +1647,10 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                 }
                                 aria-label={`Tham gia GĐ ${activeStageNum} - ${row.name}`}
                                 aria-pressed={stageState.participated}
-                                className={`w-7 h-7 mx-auto rounded-lg border flex items-center justify-center transition ${
+                                className={`w-full h-7 px-0.5 rounded-lg border flex items-center justify-center gap-0.5 text-[9.5px] font-bold whitespace-nowrap tracking-tight transition ${
                                   stageState.participated
                                     ? 'bg-blue-50 border-blue-300/90 text-blue-700 dark:bg-blue-950/65 dark:border-blue-700 dark:text-blue-300'
-                                    : 'bg-slate-50/70 border-slate-200/80 text-transparent dark:bg-slate-800/50 dark:border-slate-700/80'
+                                    : 'bg-slate-50/70 border-slate-200/80 text-slate-400 dark:bg-slate-800/50 dark:border-slate-700/80 dark:text-slate-500'
                                 } ${
                                   editable
                                     ? 'cursor-pointer active:scale-95'
@@ -1636,13 +1658,14 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                 }`}
                               >
                                 {stageState.participated && (
-                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                                  <Check className="w-2.5 h-2.5 stroke-[3] shrink-0" />
                                 )}
+                                <span>{stageState.participated ? 'Tham gia' : 'Chưa'}</span>
                               </button>
                             </td>
 
-                            {/* HT */}
-                            <td className="p-1 text-center border-l border-slate-200/50 dark:border-slate-800/60">
+                            {/* Hoàn thành */}
+                            <td className="p-0.5 text-center border-l border-slate-200/50 dark:border-slate-800/60">
                               <button
                                 type="button"
                                 disabled={!editable || savingStage}
@@ -1651,10 +1674,10 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                 }
                                 aria-label={`Hoàn thành GĐ ${activeStageNum} - ${row.name}`}
                                 aria-pressed={stageState.completed}
-                                className={`w-7 h-7 mx-auto rounded-lg border flex items-center justify-center transition ${
+                                className={`w-full h-7 px-0.5 rounded-lg border flex items-center justify-center gap-0.5 text-[9.5px] font-bold whitespace-nowrap tracking-tight transition ${
                                   stageState.completed
                                     ? 'bg-emerald-50 border-emerald-300/90 text-emerald-700 dark:bg-emerald-950/65 dark:border-emerald-700 dark:text-emerald-300'
-                                    : 'bg-slate-50/70 border-slate-200/80 text-transparent dark:bg-slate-800/50 dark:border-slate-700/80'
+                                    : 'bg-slate-50/70 border-slate-200/80 text-slate-400 dark:bg-slate-800/50 dark:border-slate-700/80 dark:text-slate-500'
                                 } ${
                                   editable
                                     ? 'cursor-pointer active:scale-95'
@@ -1662,8 +1685,9 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                 }`}
                               >
                                 {stageState.completed && (
-                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                                  <Check className="w-2.5 h-2.5 stroke-[3] shrink-0" />
                                 )}
+                                <span>{stageState.completed ? 'Hoàn thành' : 'Chưa'}</span>
                               </button>
                             </td>
                           </tr>
@@ -1676,9 +1700,9 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                 {/* ========================================================= */}
                 {/* DESKTOP SPREADSHEET TABLE (>= md) — MODERN HARMONIZED SAAS */}
                 {/* ========================================================= */}
-                <div className="hidden md:block overflow-x-auto">
+                <div className="hidden md:block overflow-x-auto xl:overflow-x-clip">
                   <table className="w-full border-collapse text-xs">
-                    <thead>
+                    <thead className="xl:sticky xl:top-16 xl:z-20 bg-white dark:bg-slate-900 shadow-2xs">
                       {/* Top Progress Row aligned over THAM GIA & HOÀN THÀNH */}
                       <tr>
                         <th
