@@ -1,4 +1,5 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+import { loadExcelJS } from './excelWorkbookHelper';
 import {
   DayThreeSessions,
   DEFAULT_WS_ACTIVE_DAYS,
@@ -354,7 +355,8 @@ export async function exportWorkSchedulesByRbacExcel(
     return (a.fullName || '').localeCompare(b.fullName || '', 'vi');
   });
 
-  const wb = new ExcelJS.Workbook();
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
   wb.creator = 'Hành Thực Lực';
   wb.created = new Date();
 

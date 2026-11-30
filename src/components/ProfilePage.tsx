@@ -76,6 +76,7 @@ import {
   isAdminRole,
 } from '../utils/rbac';
 import { isValidPersonalPin, sanitizePinInput } from '../utils/pinSecurity';
+import { validateImageUrl } from '../utils/imageUtils';
 import {
   exportDailyReportsByRbacExcel,
   DailyReportExportPeriod,
@@ -486,9 +487,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   // Dedicated Save Avatar Only
   const handleSaveAvatarOnly = async () => {
     setEditError('');
+    const checked = validateImageUrl(editAvatarUrl);
+    if (!checked.ok) {
+      setEditError(checked.error);
+      onShowNotification(checked.error);
+      return;
+    }
     const saved = await onUpdateProfile({
       fullName: currentUser.fullName,
-      avatarUrl: editAvatarUrl.trim(),
+      avatarUrl: checked.url,
       companyCode: currentUser.companyCode,
       areaCode: currentUser.areaCode,
       departmentCode: currentUser.departmentCode,
@@ -502,9 +509,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   // Dedicated Save Cover Only
   const handleSaveCoverOnly = async () => {
     setEditError('');
+    const checked = validateImageUrl(editCoverUrl);
+    if (!checked.ok) {
+      setEditError(checked.error);
+      onShowNotification(checked.error);
+      return;
+    }
     const saved = await onUpdateProfile({
       fullName: currentUser.fullName,
-      coverUrl: editCoverUrl.trim(),
+      coverUrl: checked.url,
       companyCode: currentUser.companyCode,
       areaCode: currentUser.areaCode,
       departmentCode: currentUser.departmentCode,
@@ -560,10 +573,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       return;
     }
 
+    const avatarCheck = validateImageUrl(editAvatarUrl);
+    if (!avatarCheck.ok) {
+      setEditError(avatarCheck.error);
+      return;
+    }
+    const coverCheck = validateImageUrl(editCoverUrl);
+    if (!coverCheck.ok) {
+      setEditError(coverCheck.error);
+      return;
+    }
+
     const saved = await onUpdateProfile({
       fullName: editFullName.trim(),
-      avatarUrl: editAvatarUrl.trim(),
-      coverUrl: editCoverUrl.trim(),
+      avatarUrl: avatarCheck.url,
+      coverUrl: coverCheck.url,
       bio: editBio.trim(),
       companyCode: canEditOrgAffiliation ? editCompany : currentUser.companyCode,
       areaCode: canEditOrgAffiliation ? editArea : currentUser.areaCode,
@@ -2140,14 +2164,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!canExportExcel(currentUser.role)) {
                         onShowNotification('Chỉ cấp TS, NQ (Cấp 4) trở lên mới được phép tải xuống Excel.');
                         return;
                       }
                       try {
                         const weights = activeEvent?.weights || defaultWeights || DEFAULT_EVENT_WEIGHTS;
-                        const summary = exportDailyReportsByRbacExcel({
+                        const summary = await exportDailyReportsByRbacExcel({
                           viewer: currentUser,
                           dailyReports,
                           members,

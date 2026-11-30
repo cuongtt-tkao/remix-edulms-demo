@@ -3390,7 +3390,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
-                      onClick={() => downloadConfigTemplateExcel()}
+                      onClick={async () => {
+                        try {
+                          await downloadConfigTemplateExcel();
+                        } catch (err: any) {
+                          onShowNotification(err?.message || 'Không thể tải file mẫu.');
+                        }
+                      }}
                       className="py-2 px-3 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5 text-slate-500" />
@@ -3399,9 +3405,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     <button
                       type="button"
-                      onClick={() =>
-                        exportSystemConfigExcel(companies, areas, departments, clustersList)
-                      }
+                      onClick={async () => {
+                        try {
+                          await exportSystemConfigExcel(companies, areas, departments, clustersList);
+                        } catch (err: any) {
+                          onShowNotification(err?.message || 'Không thể xuất Excel danh mục.');
+                        }
+                      }}
                       className="py-2 px-3 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/70 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <FileDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -3546,7 +3556,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
-                      onClick={() => downloadMembersTemplateExcel()}
+                      onClick={async () => {
+                        try {
+                          await downloadMembersTemplateExcel();
+                        } catch (err: any) {
+                          onShowNotification(err?.message || 'Không thể tải file mẫu thành viên.');
+                        }
+                      }}
                       className="py-2 px-3 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5 text-slate-500" />
@@ -3555,21 +3571,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => {
-                        const res = exportMembersAndTargetsExcel(
-                          members,
-                          usersList || [],
-                          disciples,
-                          {
-                            viewer: currentUser,
-                            companyCode: memExportCompany,
-                            areaCode: memExportArea,
-                            memberId: memExportMemberId,
-                          }
-                        );
-                        onShowNotification(
-                          `Đã xuất ${res.fileName} (${res.membersCount} thành viên).`
-                        );
+                      onClick={async () => {
+                        try {
+                          const res = await exportMembersAndTargetsExcel(
+                            members,
+                            usersList || [],
+                            disciples,
+                            {
+                              viewer: currentUser,
+                              companyCode: memExportCompany,
+                              areaCode: memExportArea,
+                              memberId: memExportMemberId,
+                            }
+                          );
+                          onShowNotification(
+                            `Đã xuất ${res.fileName} (${res.membersCount} thành viên).`
+                          );
+                        } catch (err: any) {
+                          onShowNotification(err?.message || 'Không thể xuất Excel hồ sơ thành viên.');
+                        }
                       }}
                       className="py-2 px-3 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
@@ -3589,21 +3609,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      const res = exportMembersAndTargetsExcel(
-                        members,
-                        usersList || [],
-                        disciples,
-                        {
-                          viewer: currentUser,
-                          companyCode: memExportCompany,
-                          areaCode: memExportArea,
-                          memberId: memExportMemberId,
-                        }
-                      );
-                      onShowNotification(
-                        `Đã xuất ${res.fileName} (${res.membersCount} thành viên trong phạm vi).`
-                      );
+                    onClick={async () => {
+                      try {
+                        const res = await exportMembersAndTargetsExcel(
+                          members,
+                          usersList || [],
+                          disciples,
+                          {
+                            viewer: currentUser,
+                            companyCode: memExportCompany,
+                            areaCode: memExportArea,
+                            memberId: memExportMemberId,
+                          }
+                        );
+                        onShowNotification(
+                          `Đã xuất ${res.fileName} (${res.membersCount} thành viên trong phạm vi).`
+                        );
+                      } catch (err: any) {
+                        onShowNotification(err?.message || 'Không thể xuất Excel hồ sơ thành viên.');
+                      }
                     }}
                     className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                   >
@@ -3782,15 +3806,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    const res = exportDisciplesExcel(disciples, {
-                      viewer: currentUser,
-                      companyCode: mdExportCompany,
-                      areaCode: mdExportArea,
-                      ownerKey: mdExportOwnerKey,
-                      status: mdExportStatus,
-                    });
-                    onShowNotification(`Đã xuất ${res.fileName} (${res.count} MĐ).`);
+                  onClick={async () => {
+                    try {
+                      const res = await exportDisciplesExcel(disciples, {
+                        viewer: currentUser,
+                        companyCode: mdExportCompany,
+                        areaCode: mdExportArea,
+                        ownerKey: mdExportOwnerKey,
+                        status: mdExportStatus,
+                      });
+                      onShowNotification(`Đã xuất ${res.fileName} (${res.count} MĐ).`);
+                    } catch (err: any) {
+                      onShowNotification(err?.message || 'Không thể xuất Excel danh sách MĐ.');
+                    }
                   }}
                   className="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
@@ -3953,29 +3981,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           if (!currentUser) return;
-                          const weights =
-                            activeEvent?.weights || scoringConfig?.weights || DEFAULT_EVENT_WEIGHTS;
-                          const res = exportDailyReportsByRbacExcel({
-                            viewer: currentUser,
-                            dailyReports,
-                            members,
-                            companies,
-                            clusters: clustersConfig?.clusters,
-                            regions,
-                            weights,
-                            period: adminReportPeriod,
-                            periodDate: todayStr,
-                            periodMonth: monthStr,
-                            periodYear: yearStr,
-                            filterCompanyCode: adminReportCompany,
-                            filterAreaCode: adminReportArea,
-                            filterMemberId: adminReportMemberId,
-                          });
-                          onShowNotification(
-                            `Đã xuất ${res.fileName} (${res.reportsCount} báo cáo · ${res.membersCount} nhân sự).`
-                          );
+                          try {
+                            const weights =
+                              activeEvent?.weights || scoringConfig?.weights || DEFAULT_EVENT_WEIGHTS;
+                            const res = await exportDailyReportsByRbacExcel({
+                              viewer: currentUser,
+                              dailyReports,
+                              members,
+                              companies,
+                              clusters: clustersConfig?.clusters,
+                              regions,
+                              weights,
+                              period: adminReportPeriod,
+                              periodDate: todayStr,
+                              periodMonth: monthStr,
+                              periodYear: yearStr,
+                              filterCompanyCode: adminReportCompany,
+                              filterAreaCode: adminReportArea,
+                              filterMemberId: adminReportMemberId,
+                            });
+                            onShowNotification(
+                              `Đã xuất ${res.fileName} (${res.reportsCount} báo cáo · ${res.membersCount} nhân sự).`
+                            );
+                          } catch (err: any) {
+                            onShowNotification(err?.message || 'Không thể xuất Excel báo cáo hằng ngày.');
+                          }
                         }}
                         className="w-full py-2.5 px-4 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                       >
@@ -4131,15 +4163,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    const res = exportEduDataExcel(eduTopics, eduAssignments, eduCmsProfiles, {
-                      viewer: currentUser,
-                      companyCode: eduExportCompany,
-                      areaCode: eduExportArea,
-                    });
-                    onShowNotification(
-                      `Đã xuất ${res.fileName} (${res.topicsCount} chủ đề, ${res.assignmentsCount} phân công, ${res.cmsCount} CMS).`
-                    );
+                  onClick={async () => {
+                    try {
+                      const res = await exportEduDataExcel(eduTopics, eduAssignments, eduCmsProfiles, {
+                        viewer: currentUser,
+                        companyCode: eduExportCompany,
+                        areaCode: eduExportArea,
+                      });
+                      onShowNotification(
+                        `Đã xuất ${res.fileName} (${res.topicsCount} chủ đề, ${res.assignmentsCount} phân công, ${res.cmsCount} CMS).`
+                      );
+                    } catch (err: any) {
+                      onShowNotification(err?.message || 'Không thể xuất Excel dữ liệu Edu.');
+                    }
                   }}
                   className="w-full py-2.5 px-4 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >

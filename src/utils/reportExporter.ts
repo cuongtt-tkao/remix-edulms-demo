@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import {
   Member,
   Company,
@@ -26,6 +25,11 @@ import {
   resolveClusterForCompany,
   resolveRegionForArea,
 } from './rbac';
+import {
+  appendObjectsSheet,
+  downloadExcelWorkbook,
+  loadExcelJS,
+} from './excelWorkbookHelper';
 
 export type DailyReportExportPeriod = 'DAY' | 'MONTH' | 'YEAR' | 'ALL';
 
@@ -112,9 +116,9 @@ function buildResultGoalColumns(
  * phân cấp Cụm Sion - Sion - Địa vực - Khu vực tuân thủ chặt chẽ phân quyền 7 cấp.
  * Chỉ cấp TS, NQ (Cấp 4) trở lên được phép xuất Excel.
  */
-export function exportDailyReportsByRbacExcel(
+export async function exportDailyReportsByRbacExcel(
   opts: DailyReportExportOptions
-): DailyReportExportSummary {
+): Promise<DailyReportExportSummary> {
   const {
     viewer,
     dailyReports,
@@ -157,7 +161,11 @@ export function exportDailyReportsByRbacExcel(
     ? new Set((selectedRegion.areaCodes || []).map((a) => normalizeOrgCode(cleanRawAreaCode(a))))
     : null;
 
-  const wb = XLSX.utils.book_new();
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
+
   const memberById = new Map<string, Member>();
   members.forEach((m) => memberById.set(m.id, m));
 
@@ -228,7 +236,6 @@ export function exportDailyReportsByRbacExcel(
     return reg ? reg.name || reg.code : 'Chưa gắn ĐV';
   };
 
-  // Lọc chính xác thành viên theo phân quyền + bộ lọc Cụm -> Sion -> Địa vực -> Khu vực -> Cá nhân
   const allowedMembers = members.filter(
     (m) =>
       canAccessMemberReportOverview(viewer, m) &&
@@ -242,7 +249,10 @@ export function exportDailyReportsByRbacExcel(
     if (!matchesMemberFilter(mId, r.uid)) return false;
     if (r.uid === viewer.id || mId === ownMemberId) {
       const mem = memberById.get(mId);
-      return isMatchedOrgFilter(mem?.companyCode || viewer.companyCode, mem?.areaCode || viewer.areaCode);
+      return isMatchedOrgFilter(
+        mem?.companyCode || viewer.companyCode,
+        mem?.areaCode || viewer.areaCode
+      );
     }
     if (isAdminRole(viewer.role) && allowedMemberIds.size === 0 && !targetMemberKey) {
       const mem = memberById.get(mId);
@@ -251,7 +261,6 @@ export function exportDailyReportsByRbacExcel(
     return allowedMemberIds.has(mId);
   });
 
-  // Gom nhóm báo cáo theo thành viên
   const reportsByMem = new Map<string, DailyReportRecord[]>();
   scopedReports.forEach((r) => {
     const mId = r.memberId || `m-${r.uid}`;
@@ -277,7 +286,6 @@ export function exportDailyReportsByRbacExcel(
         ]
       : [];
 
-  // Sheet 1: Tổng hợp theo Thành viên (KQ & MT 7 chỉ số)
   const memberSummaryRows = memberSummarySource
     .map((m) => {
       const mReps = reportsByMem.get(m.id) || [];
@@ -314,17 +322,14 @@ export function exportDailyReportsByRbacExcel(
       };
     });
 
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      memberSummaryRows.length
-        ? memberSummaryRows
-        : [{ 'Thông báo': 'Chưa có dữ liệu báo cáo trong phạm vi đã chọn' }]
-    ),
-    'Tổng hợp Thành viên'
+    'Tổng hợp Thành viên',
+    memberSummaryRows.length
+      ? memberSummaryRows
+      : [{ 'Thông báo': 'Chưa có dữ liệu báo cáo trong phạm vi đã chọn' }]
   );
 
-  // Sheet 2 (Cấp 5 QL Cụm trở lên): Tổng hợp theo Cụm Sion
   if (canViewClusterLevel) {
     const clusterBuckets = new Map<
       string,
@@ -367,7 +372,8 @@ export function exportDailyReportsByRbacExcel(
       .map((item, idx) => {
         const totalRes = sumAllMetrics(item.results);
         const totalGoal = sumAllMetrics(item.goals);
-        const pct = totalGoal > 0 ? Math.round((totalRes / totalGoal) * 100) : totalRes > 0 ? 100 : 0;
+        const pct =
+          totalGoal > 0 ? Math.round((totalRes / totalGoal) * 100) : totalRes > 0 ? 100 : 0;
         return {
           STT: idx + 1,
           'Cụm Sion': item.g.clusterName,
@@ -383,11 +389,10 @@ export function exportDailyReportsByRbacExcel(
       });
 
     if (clusterRows.length > 0) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clusterRows), 'Tổng hợp Cụm Sion');
+      appendObjectsSheet(wb, 'Tổng hợp Cụm Sion', clusterRows);
     }
   }
 
-  // Sheet 3 (Cấp 4 TS, NQ trở lên): Tổng hợp theo Sion
   if (canViewSionAndRegionLevel) {
     const sionMap = new Map<
       string,
@@ -425,7 +430,8 @@ export function exportDailyReportsByRbacExcel(
       .map((item, idx) => {
         const totalRes = sumAllMetrics(item.results);
         const totalGoal = sumAllMetrics(item.goals);
-        const pct = totalGoal > 0 ? Math.round((totalRes / totalGoal) * 100) : totalRes > 0 ? 100 : 0;
+        const pct =
+          totalGoal > 0 ? Math.round((totalRes / totalGoal) * 100) : totalRes > 0 ? 100 : 0;
         return {
           STT: idx + 1,
           ...(canViewClusterLevel ? { 'Cụm Sion': getClusterLabel(item.g.companyCode) } : {}),
@@ -441,10 +447,9 @@ export function exportDailyReportsByRbacExcel(
       });
 
     if (sionRows.length > 0) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sionRows), 'Tổng hợp Sion');
+      appendObjectsSheet(wb, 'Tổng hợp Sion', sionRows);
     }
 
-    // Sheet 4: Tổng hợp theo Địa vực (nếu có dữ liệu Địa vực)
     if (regions.length > 0) {
       const regMap = new Map<
         string,
@@ -508,12 +513,11 @@ export function exportDailyReportsByRbacExcel(
         });
 
       if (regionRows.length > 0) {
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(regionRows), 'Tổng hợp Địa vực');
+        appendObjectsSheet(wb, 'Tổng hợp Địa vực', regionRows);
       }
     }
   }
 
-  // Sheet 5: Tổng hợp theo Khu vực (có Cụm, Địa vực, Kết quả & Mục tiêu)
   const areaMap = new Map<
     string,
     {
@@ -571,16 +575,16 @@ export function exportDailyReportsByRbacExcel(
     });
 
   if (areaRows.length > 0) {
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(areaRows), 'Tổng hợp Khu vực');
+    appendObjectsSheet(wb, 'Tổng hợp Khu vực', areaRows);
   }
 
-  // Sheet 6: Chi tiết theo từng Ngày
   const detailRows = [...scopedReports]
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((r) => {
       const mId = r.memberId || `m-${r.uid}`;
       const mem = memberById.get(mId);
-      const comp = mem?.companyCode || r.companyCode || (r.uid === viewer.id ? viewer.companyCode : '');
+      const comp =
+        mem?.companyCode || r.companyCode || (r.uid === viewer.id ? viewer.companyCode : '');
       const area = mem?.areaCode || r.areaCode || (r.uid === viewer.id ? viewer.areaCode : '');
       const totalRes = sumAllMetrics(r.results);
       const totalGoal = sumAllMetrics(r.goals);
@@ -603,17 +607,15 @@ export function exportDailyReportsByRbacExcel(
       };
     });
 
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      detailRows.length ? detailRows : [{ 'Thông báo': 'Chưa có bản ghi chi tiết trong kỳ đã chọn' }]
-    ),
-    'Chi tiết theo ngày'
+    'Chi tiết theo ngày',
+    detailRows.length ? detailRows : [{ 'Thông báo': 'Chưa có bản ghi chi tiết trong kỳ đã chọn' }]
   );
 
   const safeBadge = roleMeta.codeBadge.replace(/[^a-zA-Z0-9]/g, '') || viewer.role;
   const fileName = `BaoCao_HangNgay_${safeBadge}_${periodSuffix}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  await downloadExcelWorkbook(wb, fileName);
 
   return {
     reportsCount: scopedReports.length,
@@ -625,14 +627,16 @@ export function exportDailyReportsByRbacExcel(
 /**
  * Export full competition rankings and 6-step breakdown to Excel (.xlsx)
  */
-export function exportCompetitionToExcel(
+export async function exportCompetitionToExcel(
   members: Member[],
   companyRankings: CompanyRankItem[],
   areaRankings: AreaRankItem[]
-): void {
-  const wb = XLSX.utils.book_new();
+): Promise<void> {
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
 
-  // 1. Sheet Cá Nhân
   const memberRows = members.map((m, idx) => ({
     'Thứ Hạng': m.rank || idx + 1,
     'Mã TV': m.code,
@@ -650,24 +654,20 @@ export function exportCompetitionToExcel(
     'B6 (Gợi mở)': m.results?.s6 || 0,
     'Trạng Thái': m.active ? 'Đang hoạt động' : 'Tạm ngưng',
   }));
-  const wsMembers = XLSX.utils.json_to_sheet(memberRows);
-  XLSX.utils.book_append_sheet(wb, wsMembers, 'Bảng Cá Nhân');
+  appendObjectsSheet(wb, 'Bảng Cá Nhân', memberRows);
 
-  // 2. Sheet Công Ty
   const companyRows = companyRankings.map((c) => ({
-    'Hạng': c.rank,
+    Hạng: c.rank,
     'Mã Cty': c.companyCode,
     'Tên Công Ty': c.companyName,
     'Số Thành Viên': c.activeMembersCount,
     'Điểm Trung Bình / TV': c.averageScore,
     'Tổng Điểm Cty': c.totalScore,
   }));
-  const wsCompanies = XLSX.utils.json_to_sheet(companyRows);
-  XLSX.utils.book_append_sheet(wb, wsCompanies, 'Xếp Hạng Công Ty');
+  appendObjectsSheet(wb, 'Xếp Hạng Công Ty', companyRows);
 
-  // 3. Sheet Khu Vực
   const areaRows = areaRankings.map((a) => ({
-    'Hạng': a.rank,
+    Hạng: a.rank,
     'Mã Khu Vực': a.areaCode,
     'Tên Khu Vực': a.areaName,
     'Trực Thuộc Cty': a.companyCode,
@@ -675,12 +675,14 @@ export function exportCompetitionToExcel(
     'Điểm Trung Bình / TV': a.averageScore,
     'Tổng Điểm KV': a.totalScore,
   }));
-  const wsAreas = XLSX.utils.json_to_sheet(areaRows);
-  XLSX.utils.book_append_sheet(wb, wsAreas, 'Xếp Hạng Khu Vực');
+  appendObjectsSheet(wb, 'Xếp Hạng Khu Vực', areaRows);
 
   const now = new Date();
-  const dateStr = `${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getDate().toString().padStart(2, '0')}`;
-  XLSX.writeFile(wb, `HanhThucLuc_Bao_Cao_Thi_Dua_${dateStr}.xlsx`);
+  const dateStr = `${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}${now
+    .getDate()
+    .toString()
+    .padStart(2, '0')}`;
+  await downloadExcelWorkbook(wb, `HanhThucLuc_Bao_Cao_Thi_Dua_${dateStr}.xlsx`);
 }
 
 /**

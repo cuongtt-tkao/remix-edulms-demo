@@ -473,7 +473,7 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
             {canExportExcel(currentUser?.role) && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (!currentUser || !canExportExcel(currentUser.role)) {
                     onShowNotification('Chỉ cấp TS, NQ (Cấp 4) trở lên mới được phép tải xuống Excel.');
                     return;
@@ -483,7 +483,7 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                       progressFilter === 'ACTIVE' || progressFilter === 'STOPPED'
                         ? progressFilter
                         : 'ALL';
-                    const res = exportDisciplesExcel(filteredDisciples, {
+                    const res = await exportDisciplesExcel(filteredDisciples, {
                       viewer: currentUser,
                       companyCode: companyFilter,
                       areaCode: areaFilter,

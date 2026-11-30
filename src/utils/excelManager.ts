@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import type ExcelJS from 'exceljs';
 import {
   Company,
   Area,
@@ -36,6 +36,14 @@ import {
   LmsManagementRow,
   LmsStageNumber,
 } from './eduAnalytics';
+import {
+  appendAoaSheet,
+  appendObjectsSheet,
+  downloadExcelWorkbook,
+  loadExcelJS,
+  loadWorkbookFromFile,
+  worksheetToJsonRows,
+} from './excelWorkbookHelper';
 
 function getDateStamp(): string {
   const now = new Date();
@@ -90,15 +98,17 @@ function canExportMemberOrgRecord(viewer: UserAccount | null | undefined, m: Mem
  * 1. Xuất file Cấu hình Danh mục Hệ thống (.xlsx)
  * Bao gồm 4 Sheets: Sion - Công Ty, Khu Vực, Ban Ngành, Cụm Sion
  */
-export function exportSystemConfigExcel(
+export async function exportSystemConfigExcel(
   companies: Company[],
   areas: Area[],
   departments: Department[],
   clusters: OrgCluster[] = []
-): void {
-  const wb = XLSX.utils.book_new();
+): Promise<void> {
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
 
-  // Sheet 1: Sion / Công ty
   const compRows = companies.map((c, i) => ({
     STT: i + 1,
     'Mã Sion': c.code,
@@ -106,9 +116,8 @@ export function exportSystemConfigExcel(
     'Mô Tả': c.description || '',
     'Trạng Thái': c.active ? 'Hoạt động' : 'Tạm ngưng',
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(compRows), 'Sion - Công Ty');
+  appendObjectsSheet(wb, 'Sion - Công Ty', compRows);
 
-  // Sheet 2: Khu vực
   const areaRows = areas.map((a, i) => ({
     STT: i + 1,
     'Mã Khu Vực': a.code,
@@ -116,18 +125,16 @@ export function exportSystemConfigExcel(
     'Mã Sion Trực Thuộc': a.companyCode,
     'Trạng Thái': a.active ? 'Hoạt động' : 'Tạm ngưng',
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(areaRows), 'Khu Vực');
+  appendObjectsSheet(wb, 'Khu Vực', areaRows);
 
-  // Sheet 3: Ban ngành
   const deptRows = departments.map((d, i) => ({
     STT: i + 1,
     'Mã Ban Ngành': d.code,
     'Tên Ban Ngành': d.name,
     'Trạng Thái': d.active ? 'Hoạt động' : 'Tạm ngưng',
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(deptRows), 'Ban Ngành');
+  appendObjectsSheet(wb, 'Ban Ngành', deptRows);
 
-  // Sheet 4: Cụm Sion
   const clusterRows = clusters.map((cl, i) => ({
     STT: i + 1,
     'Mã Cụm': cl.code,
@@ -137,22 +144,19 @@ export function exportSystemConfigExcel(
     'Mô Tả': cl.description || '',
     'Trạng Thái': cl.active !== false ? 'Hoạt động' : 'Tạm ngưng',
   }));
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      clusterRows.length ? clusterRows : [{ 'Thông báo': 'Chưa có Cụm Sion' }]
-    ),
-    'Cụm Sion'
+    'Cụm Sion',
+    clusterRows.length ? clusterRows : [{ 'Thông báo': 'Chưa có Cụm Sion' }]
   );
 
-  XLSX.writeFile(wb, `HanhThucLuc_DanhMuc_HeThong_${getDateStamp()}.xlsx`);
+  await downloadExcelWorkbook(wb, `HanhThucLuc_DanhMuc_HeThong_${getDateStamp()}.xlsx`);
 }
 
 /**
  * 2. Xuất file Hồ sơ Cá nhân & Nhân sự Thi đua theo phân quyền 7 cấp (.xlsx)
- * Đối chiếu members + usersList + disciples (Đội/Uni, Vai trò 7 cấp, 7 chỉ số Báo cáo hằng ngày, Thống kê MĐ)
  */
-export function exportMembersAndTargetsExcel(
+export async function exportMembersAndTargetsExcel(
   members: Member[],
   usersList: UserAccount[] = [],
   disciples: DiscipleRecord[] = [],
@@ -162,12 +166,15 @@ export function exportMembersAndTargetsExcel(
     areaCode?: string;
     memberId?: string;
   }
-): { membersCount: number; fileName: string } {
+): Promise<{ membersCount: number; fileName: string }> {
   const viewer = opts?.viewer;
   if (!viewer || !canExportExcel(viewer.role)) {
     throw new Error('Chỉ tài khoản từ cấp TS, NQ (Cấp 4) trở lên mới được phép tải xuống Excel.');
   }
-  const wb = XLSX.utils.book_new();
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
 
   const scopedMembers = members.filter((m) => {
     if (viewer && !canExportMemberOrgRecord(viewer, m)) return false;
@@ -184,9 +191,10 @@ export function exportMembersAndTargetsExcel(
     return true;
   });
 
-  const scopedDisciples = viewer && !isAdminRole(viewer.role)
-    ? disciples.filter((d) => canModifyDiscipleRecord(viewer, d))
-    : disciples;
+  const scopedDisciples =
+    viewer && !isAdminRole(viewer.role)
+      ? disciples.filter((d) => canModifyDiscipleRecord(viewer, d))
+      : disciples;
 
   const userByMemberId = new Map<string, UserAccount>();
   const userByName = new Map<string, UserAccount>();
@@ -196,7 +204,6 @@ export function exportMembersAndTargetsExcel(
     if (u.fullName) userByName.set(u.fullName.trim().toLowerCase(), u);
   });
 
-  // Thống kê MĐ theo ownerMemberId hoặc ownerUid
   const discipleCountMap = new Map<string, { total: number; active: number; stopped: number }>();
   scopedDisciples.forEach((d) => {
     const keys = [d.ownerMemberId, d.ownerUid ? `m-${d.ownerUid}` : ''].filter(Boolean);
@@ -213,7 +220,6 @@ export function exportMembersAndTargetsExcel(
 
   const sortedMembers = [...scopedMembers].sort((a, b) => (b.score || 0) - (a.score || 0));
 
-  // Sheet 1: Hồ Sơ & Thi Đua TV
   const memberRows = sortedMembers.map((m, i) => {
     const linkedUser =
       userByMemberId.get(m.id) || userByName.get((m.fullName || '').trim().toLowerCase());
@@ -248,15 +254,12 @@ export function exportMembersAndTargetsExcel(
       'Ngày Tham Gia': m.createdAt || '',
     };
   });
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      memberRows.length ? memberRows : [{ 'Thông báo': 'Chưa có nhân sự trong phạm vi phân quyền' }]
-    ),
-    'Hồ Sơ & Thi Đua TV'
+    'Hồ Sơ & Thi Đua TV',
+    memberRows.length ? memberRows : [{ 'Thông báo': 'Chưa có nhân sự trong phạm vi phân quyền' }]
   );
 
-  // Sheet 2: Tổng hợp theo Sion & Khu vực
   const areaGroupMap = new Map<
     string,
     {
@@ -328,25 +331,22 @@ export function exportMembersAndTargetsExcel(
       'MĐ Đang Theo': g.activeMd,
       'Tổng MĐ': g.totalMd,
     }));
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      summaryRows.length ? summaryRows : [{ 'Thông báo': 'Chưa có dữ liệu tổng hợp theo khu vực' }]
-    ),
-    'Tổng Hợp Sion & KV'
+    'Tổng Hợp Sion & KV',
+    summaryRows.length ? summaryRows : [{ 'Thông báo': 'Chưa có dữ liệu tổng hợp theo khu vực' }]
   );
 
   const badgeSuffix = viewer && !isAdminRole(viewer.role) ? `_${getSafeRoleBadge(viewer)}` : '';
   const fileName = `HanhThucLuc_HoSo_NhanSu${badgeSuffix}_${getDateStamp()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  await downloadExcelWorkbook(wb, fileName);
   return { membersCount: sortedMembers.length, fileName };
 }
 
 /**
  * 3. Xuất Danh sách MĐ theo phân quyền 7 cấp (.xlsx)
- * Bao gồm 2 Sheets: Tổng Hợp MĐ (theo Sion/KV/TĐ) và Chi Tiết Danh Sách MĐ (9 bước tiến độ)
  */
-export function exportDisciplesExcel(
+export async function exportDisciplesExcel(
   disciples: DiscipleRecord[],
   opts?: {
     viewer?: UserAccount | null;
@@ -355,12 +355,16 @@ export function exportDisciplesExcel(
     ownerKey?: string;
     status?: 'ALL' | 'ACTIVE' | 'STOPPED';
   }
-): { count: number; fileName: string } {
+): Promise<{ count: number; fileName: string }> {
   const viewer = opts?.viewer;
   if (!viewer || !canExportExcel(viewer.role)) {
     throw new Error('Chỉ tài khoản từ cấp TS, NQ (Cấp 4) trở lên mới được phép tải xuống Excel.');
   }
-  const wb = XLSX.utils.book_new();
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
+
   const compFilter = opts?.companyCode || 'ALL';
   const areaFilter = opts?.areaCode || 'ALL';
   const ownerFilter = opts?.ownerKey || 'ALL';
@@ -404,7 +408,6 @@ export function exportDisciplesExcel(
       return (a.ownerName || '').localeCompare(b.ownerName || '');
     });
 
-  // Sheet 1: Tổng hợp MĐ theo Sion / KV / Người phụ trách
   const ownerMap = new Map<
     string,
     {
@@ -479,17 +482,14 @@ export function exportDisciplesExcel(
     KT: g.kt,
     WS: g.ws,
   }));
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      summaryRows.length
-        ? summaryRows
-        : [{ 'Thông báo': 'Chưa có danh sách MĐ trong phạm vi / bộ lọc đã chọn' }]
-    ),
-    'Tổng Hợp MĐ'
+    'Tổng Hợp MĐ',
+    summaryRows.length
+      ? summaryRows
+      : [{ 'Thông báo': 'Chưa có danh sách MĐ trong phạm vi / bộ lọc đã chọn' }]
   );
 
-  // Sheet 2: Chi tiết Danh sách MĐ
   const detailRows = filtered.map((d, idx) => {
     const progressArr = Array.isArray(d.progress) ? d.progress : [];
     const stopped = Boolean(d.isStopped || progressArr.includes('Dừng'));
@@ -528,14 +528,12 @@ export function exportDisciplesExcel(
       'Ngày Cập Nhật': (d.updatedAt || d.createdAt || '').slice(0, 10),
     };
   });
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      detailRows.length
-        ? detailRows
-        : [{ 'Thông báo': 'Chưa có hồ sơ MĐ trong phạm vi / bộ lọc đã chọn' }]
-    ),
-    'Chi Tiết Danh Sách MĐ'
+    'Chi Tiết Danh Sách MĐ',
+    detailRows.length
+      ? detailRows
+      : [{ 'Thông báo': 'Chưa có hồ sơ MĐ trong phạm vi / bộ lọc đã chọn' }]
   );
 
   const suffixComp =
@@ -550,17 +548,16 @@ export function exportDisciplesExcel(
   const suffixStatus =
     statusFilter === 'ACTIVE' ? '_DangTheo' : statusFilter === 'STOPPED' ? '_DaDung' : '';
   const fileName = `HanhThucLuc_DanhSach_MD_${suffixComp}${suffixArea}${suffixStatus}_${getDateStamp()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  await downloadExcelWorkbook(wb, fileName);
   return { count: filtered.length, fileName };
 }
 
 function appendEduLmsTwoSheets(
-  wb: XLSX.WorkBook,
+  wb: ExcelJS.Workbook,
   rows: LmsManagementRow[],
   stageLabelText: string,
   stageFilter: 'ALL' | LmsStageNumber = 'ALL'
 ): void {
-  // Sheet 1: Quản lý (STT | Name | Sion | KV | Level | Tiến độ TG | Tiến độ HT | GĐ 1..12 | Ghi chú)
   const sheet1Rows = rows.map((r, idx) => {
     const base: Record<string, string | number> = {
       STT: idx + 1,
@@ -579,25 +576,15 @@ function appendEduLmsTwoSheets(
     return base;
   });
 
-  const ws1 = XLSX.utils.json_to_sheet(
+  appendObjectsSheet(
+    wb,
+    'Quản lý',
     sheet1Rows.length
       ? sheet1Rows
-      : [{ 'Thông báo': 'Chưa có nhân sự LMS trong phạm vi đang lọc' }]
+      : [{ 'Thông báo': 'Chưa có nhân sự LMS trong phạm vi đang lọc' }],
+    [6, 24, 10, 10, 9, 12, 12, ...LMS_STAGE_NUMBERS.map(() => 7), 28]
   );
-  ws1['!cols'] = [
-    { wch: 6 },
-    { wch: 24 },
-    { wch: 10 },
-    { wch: 10 },
-    { wch: 9 },
-    { wch: 12 },
-    { wch: 12 },
-    ...LMS_STAGE_NUMBERS.map(() => ({ wch: 7 })),
-    { wch: 28 },
-  ];
-  XLSX.utils.book_append_sheet(wb, ws1, 'Quản lý');
 
-  // Sheet 2: Phân tích (TĐM, TĐ1, TĐ2, NGV + Tổng cộng + Phân tích theo KV)
   const { levelRows, totalRow } = buildLmsAnalyticsSummary(rows, stageFilter);
   const areaRows = buildLmsAreaAnalytics(rows, stageFilter);
 
@@ -627,7 +614,15 @@ function appendEduLmsTwoSheets(
       item.completedRating.label,
     ]),
     [],
-    ['Thang đánh giá:', '<50%: Yếu', '50–59%: Trung bình', '60–69%: Khá', '70–79%: Tốt', '80–89%: Xuất sắc', '90–100%: Siêu xuất sắc'],
+    [
+      'Thang đánh giá:',
+      '<50%: Yếu',
+      '50–59%: Trung bình',
+      '60–69%: Khá',
+      '70–79%: Tốt',
+      '80–89%: Xuất sắc',
+      '90–100%: Siêu xuất sắc',
+    ],
   ];
 
   if (areaRows.length > 0) {
@@ -661,26 +656,15 @@ function appendEduLmsTwoSheets(
     );
   }
 
-  const ws2 = XLSX.utils.aoa_to_sheet(sheet2AoA);
-  ws2['!cols'] = [
-    { wch: 16 },
-    { wch: 12 },
-    { wch: 14 },
-    { wch: 15 },
-    { wch: 15 },
-    { wch: 22 },
-    { wch: 16 },
-    { wch: 16 },
-    { wch: 24 },
-    { wch: 24 },
-  ];
-  XLSX.utils.book_append_sheet(wb, ws2, 'Phân tích');
+  const ws2 = appendAoaSheet(wb, 'Phân tích', sheet2AoA, [16, 12, 14, 15, 15, 22, 16, 16, 24, 24]);
+  ws2.getRow(1).font = { bold: true };
+  ws2.getRow(3).font = { bold: true };
 }
 
 /**
- * 4A. Xuất Excel trực tiếp 2 Sheet LMS (Sheet 1: Quản lý 12 GĐ, Sheet 2: Phân tích) đồng bộ với giao diện Web
+ * 4A. Xuất Excel trực tiếp 2 Sheet LMS (Sheet 1: Quản lý 12 GĐ, Sheet 2: Phân tích)
  */
-export function exportEduLmsTwoSheetsExcel(params: {
+export async function exportEduLmsTwoSheetsExcel(params: {
   viewer?: UserAccount | null;
   rows: LmsManagementRow[];
   stageFilter?: 'ALL' | LmsStageNumber;
@@ -688,7 +672,7 @@ export function exportEduLmsTwoSheetsExcel(params: {
   weekLabel?: string;
   companyCode?: string;
   areaCode?: string;
-}): { rowsCount: number; fileName: string } {
+}): Promise<{ rowsCount: number; fileName: string }> {
   const {
     viewer,
     rows,
@@ -703,7 +687,11 @@ export function exportEduLmsTwoSheetsExcel(params: {
   }
 
   const resolvedStageLabel = stageLabel || weekLabel || 'Tất cả 12 giai đoạn (GĐ 1–12)';
-  const wb = XLSX.utils.book_new();
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
+
   appendEduLmsTwoSheets(wb, rows, resolvedStageLabel, stageFilter);
 
   const scopeTag =
@@ -716,25 +704,29 @@ export function exportEduLmsTwoSheetsExcel(params: {
       : 'ToanHT';
   const safeScope = scopeTag.replace(/[^a-zA-Z0-9_-]/g, '_');
   const fileName = `HanhThucLuc_LMS_${safeScope}_${getDateStamp()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  await downloadExcelWorkbook(wb, fileName);
 
   return { rowsCount: rows.length, fileName };
 }
 
 /**
- * 4B. Xuất dữ liệu Edu tổng hợp từ Admin Panel (gồm 2 Sheet chuẩn Quản lý & Phân tích + Chủ đề LMS + CMS)
+ * 4B. Xuất dữ liệu Edu tổng hợp từ Admin Panel
  */
-export function exportEduDataExcel(
+export async function exportEduDataExcel(
   topics: EduWeeklyTopic[],
   assignments: EduTopicAssignment[],
   cmsProfiles: EduCmsProfile[],
   opts?: { viewer?: UserAccount | null; companyCode?: string; areaCode?: string }
-): { topicsCount: number; assignmentsCount: number; cmsCount: number; fileName: string } {
+): Promise<{ topicsCount: number; assignmentsCount: number; cmsCount: number; fileName: string }> {
   const viewer = opts?.viewer;
   if (!viewer || !canExportExcel(viewer.role)) {
     throw new Error('Chỉ tài khoản từ cấp TS, NQ (Cấp 4) trở lên mới được phép tải xuống Excel.');
   }
-  const wb = XLSX.utils.book_new();
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
+
   const compFilter = opts?.companyCode || 'ALL';
   const areaFilter = opts?.areaCode || 'ALL';
 
@@ -790,7 +782,6 @@ export function exportEduDataExcel(
     )
     .sort((a, b) => (a.companyCode || '').localeCompare(b.companyCode || ''));
 
-  // Sheet 1 & Sheet 2 chuẩn Quản lý & Phân tích (12 Giai đoạn)
   const mgmtRows = buildLmsManagementRows({
     viewer,
     cmsProfiles,
@@ -804,13 +795,12 @@ export function exportEduDataExcel(
   });
   appendEduLmsTwoSheets(wb, mgmtRows, 'Tổng hợp 12 giai đoạn (GĐ 1–12)', 'ALL');
 
-  // Sheet 3: LMS Chủ Đề Tuần
   const topicRows = filteredTopics.map((t, idx) => ({
     STT: idx + 1,
     Tuần: t.weekLabel,
     'Từ Ngày': t.startDate,
     'Đến Ngày': t.endDate,
-    'Level': EDU_TRACK_LABELS[t.track] || t.track,
+    Level: EDU_TRACK_LABELS[t.track] || t.track,
     Sion: t.companyCode === 'ALL' ? 'Toàn hệ thống' : t.companyCode,
     'Khu Vực': t.areaCode === 'ALL' ? 'Tất cả KV' : t.areaCode,
     'Tên Chủ Đề': t.topicTitle,
@@ -821,15 +811,12 @@ export function exportEduDataExcel(
     'Người Tạo': t.createdBy || '',
     'Cập Nhật': (t.updatedAt || '').slice(0, 10),
   }));
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      topicRows.length ? topicRows : [{ 'Thông báo': 'Chưa có chủ đề tuần trong phạm vi đã chọn' }]
-    ),
-    'LMS Chủ Đề Tuần'
+    'LMS Chủ Đề Tuần',
+    topicRows.length ? topicRows : [{ 'Thông báo': 'Chưa có chủ đề tuần trong phạm vi đã chọn' }]
   );
 
-  // Sheet 4: CMS Lộ Trình & NGV
   const cmsRows = filteredCms.map((c, idx) => ({
     STT: idx + 1,
     'Họ và Tên': c.fullName,
@@ -842,12 +829,10 @@ export function exportEduDataExcel(
     'Ghi Chú': c.note || '',
     'Cập Nhật': (c.updatedAt || '').slice(0, 10),
   }));
-  XLSX.utils.book_append_sheet(
+  appendObjectsSheet(
     wb,
-    XLSX.utils.json_to_sheet(
-      cmsRows.length ? cmsRows : [{ 'Thông báo': 'Chưa có hồ sơ CMS trong phạm vi đã chọn' }]
-    ),
-    'CMS Lộ Trình & NGV'
+    'CMS Lộ Trình & NGV',
+    cmsRows.length ? cmsRows : [{ 'Thông báo': 'Chưa có hồ sơ CMS trong phạm vi đã chọn' }]
   );
 
   const suffix =
@@ -857,7 +842,7 @@ export function exportEduDataExcel(
       ? getSafeRoleBadge(viewer)
       : 'ToanHT';
   const fileName = `HanhThucLuc_Edu_LMS_CMS_${suffix}_${getDateStamp()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  await downloadExcelWorkbook(wb, fileName);
 
   return {
     topicsCount: filteredTopics.length,
@@ -870,22 +855,25 @@ export function exportEduDataExcel(
 /**
  * 5. Tải file Mẫu Cấu hình Danh mục (.xlsx)
  */
-export function downloadConfigTemplateExcel(): void {
-  const wb = XLSX.utils.book_new();
+export async function downloadConfigTemplateExcel(): Promise<void> {
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
 
   const compSample = [
     { 'Mã Sion': 'Th1', 'Tên Sion': 'Thành phố 1', 'Mô Tả': 'Đơn vị KV phía Đông', 'Trạng Thái': 'Hoạt động' },
     { 'Mã Sion': 'Th2', 'Tên Sion': 'Thành phố 2', 'Mô Tả': 'Đơn vị KV trung tâm', 'Trạng Thái': 'Hoạt động' },
     { 'Mã Sion': 'HT', 'Tên Sion': 'Hà Tĩnh', 'Mô Tả': 'Đơn vị chi nhánh tỉnh', 'Trạng Thái': 'Hoạt động' },
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(compSample), 'Sion - Công Ty');
+  appendObjectsSheet(wb, 'Sion - Công Ty', compSample);
 
   const areaSample = [
     { 'Mã Khu Vực': '1.1', 'Tên Khu Vực': 'Khu vực 1.1', 'Mã Sion Trực Thuộc': 'Th1', 'Trạng Thái': 'Hoạt động' },
     { 'Mã Khu Vực': '1.2', 'Tên Khu Vực': 'Khu vực 1.2', 'Mã Sion Trực Thuộc': 'Th1', 'Trạng Thái': 'Hoạt động' },
     { 'Mã Khu Vực': '2.1', 'Tên Khu Vực': 'Khu vực 2.1', 'Mã Sion Trực Thuộc': 'Th2', 'Trạng Thái': 'Hoạt động' },
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(areaSample), 'Khu Vực');
+  appendObjectsSheet(wb, 'Khu Vực', areaSample);
 
   const deptSample = [
     { 'Mã Ban Ngành': 'Tráng Niên', 'Tên Ban Ngành': 'Tráng Niên', 'Trạng Thái': 'Hoạt động' },
@@ -893,16 +881,19 @@ export function downloadConfigTemplateExcel(): void {
     { 'Mã Ban Ngành': 'Thanh Niên Nam', 'Tên Ban Ngành': 'Thanh Niên Nam', 'Trạng Thái': 'Hoạt động' },
     { 'Mã Ban Ngành': 'Thanh Niên Nữ', 'Tên Ban Ngành': 'Thanh Niên Nữ', 'Trạng Thái': 'Hoạt động' },
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(deptSample), 'Ban Ngành');
+  appendObjectsSheet(wb, 'Ban Ngành', deptSample);
 
-  XLSX.writeFile(wb, 'HanhThucLuc_Mau_DanhMuc_HeThong.xlsx');
+  await downloadExcelWorkbook(wb, 'HanhThucLuc_Mau_DanhMuc_HeThong.xlsx');
 }
 
 /**
  * 6. Tải file Mẫu Danh sách Thành viên theo cấu trúc mới (.xlsx)
  */
-export function downloadMembersTemplateExcel(): void {
-  const wb = XLSX.utils.book_new();
+export async function downloadMembersTemplateExcel(): Promise<void> {
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
+  wb.creator = 'Hành Thực Lực';
+  wb.created = new Date();
 
   const membersSample = [
     {
@@ -938,13 +929,13 @@ export function downloadMembersTemplateExcel(): void {
       'Trạng Thái': 'Hoạt động',
     },
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(membersSample), 'Thành Viên');
+  appendObjectsSheet(wb, 'Thành Viên', membersSample);
 
-  XLSX.writeFile(wb, 'HanhThucLuc_Mau_Danh_Sach_Thanh_Vien.xlsx');
+  await downloadExcelWorkbook(wb, 'HanhThucLuc_Mau_Danh_Sach_Thanh_Vien.xlsx');
 }
 
 /**
- * 7. Đọc & Kiểm tra file Cấu hình Hệ thống tải lên
+ * 7. Đọc & Kiểm tra file Cấu hình Hệ thống tải lên (an toàn qua ExcelJS)
  */
 export async function parseConfigExcel(file: File): Promise<{
   companies: Company[];
@@ -953,18 +944,17 @@ export async function parseConfigExcel(file: File): Promise<{
   errors: string[];
 }> {
   const errors: string[] = [];
-  const buffer = await file.arrayBuffer();
-  const wb = XLSX.read(buffer, { type: 'array' });
+  const wb = await loadWorkbookFromFile(file);
 
   const parsedCompanies: Company[] = [];
   const parsedAreas: Area[] = [];
   const parsedDepartments: Department[] = [];
 
-  // 1. Sheet Sion / Công ty
-  const compSheetName =
-    wb.SheetNames.find((s) => /sion|công ty|companies|cty/i.test(s)) || wb.SheetNames[0];
-  if (compSheetName && wb.Sheets[compSheetName]) {
-    const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[compSheetName]);
+  const worksheets = wb.worksheets;
+  const compSheet =
+    worksheets.find((ws) => /sion|công ty|companies|cty/i.test(ws.name)) || worksheets[0];
+  if (compSheet) {
+    const rows = worksheetToJsonRows(compSheet);
     rows.forEach((r, idx) => {
       const code = String(
         r['Mã Sion'] || r['Ma Sion'] || r['Mã Công Ty'] || r['Ma Cong Ty'] || r['code'] || r['Code'] || ''
@@ -993,10 +983,9 @@ export async function parseConfigExcel(file: File): Promise<{
     });
   }
 
-  // 2. Sheet Khu vực
-  const areaSheetName = wb.SheetNames.find((s) => /khu vực|areas|kv/i.test(s));
-  if (areaSheetName && wb.Sheets[areaSheetName]) {
-    const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[areaSheetName]);
+  const areaSheet = worksheets.find((ws) => /khu vực|areas|kv/i.test(ws.name));
+  if (areaSheet) {
+    const rows = worksheetToJsonRows(areaSheet);
     rows.forEach((r, idx) => {
       const code = String(
         r['Mã Khu Vực'] || r['Ma Khu Vuc'] || r['code'] || r['Code'] || ''
@@ -1030,10 +1019,9 @@ export async function parseConfigExcel(file: File): Promise<{
     });
   }
 
-  // 3. Sheet Ban ngành
-  const deptSheetName = wb.SheetNames.find((s) => /ban ngành|departments|ngành/i.test(s));
-  if (deptSheetName && wb.Sheets[deptSheetName]) {
-    const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[deptSheetName]);
+  const deptSheet = worksheets.find((ws) => /ban ngành|departments|ngành/i.test(ws.name));
+  if (deptSheet) {
+    const rows = worksheetToJsonRows(deptSheet);
     rows.forEach((r, idx) => {
       const code = String(r['Mã Ban Ngành'] || r['Ma Ban Nganh'] || r['code'] || '').trim();
       const name = String(r['Tên Ban Ngành'] || r['Ten Ban Nganh'] || r['name'] || code).trim();
@@ -1064,22 +1052,22 @@ export async function parseConfigExcel(file: File): Promise<{
 }
 
 /**
- * 8. Đọc & Kiểm tra file Danh sách Thành viên tải lên (hỗ trợ cả cấu trúc mới & mẫu cũ)
+ * 8. Đọc & Kiểm tra file Danh sách Thành viên tải lên (an toàn qua ExcelJS)
  */
 export async function parseMembersExcel(file: File): Promise<{
   members: Member[];
   errors: string[];
 }> {
   const errors: string[] = [];
-  const buffer = await file.arrayBuffer();
-  const wb = XLSX.read(buffer, { type: 'array' });
+  const wb = await loadWorkbookFromFile(file);
 
   const parsedMembers: Member[] = [];
-  const memSheetName =
-    wb.SheetNames.find((s) => /thành viên|hồ sơ|members|nhân sự/i.test(s)) || wb.SheetNames[0];
+  const worksheets = wb.worksheets;
+  const memSheet =
+    worksheets.find((ws) => /thành viên|hồ sơ|members|nhân sự/i.test(ws.name)) || worksheets[0];
 
-  if (memSheetName && wb.Sheets[memSheetName]) {
-    const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[memSheetName]);
+  if (memSheet) {
+    const rows = worksheetToJsonRows(memSheet);
     rows.forEach((r, idx) => {
       const fullName = String(
         r['Họ và Tên'] || r['Họ Tên'] || r['fullName'] || r['Name'] || ''
@@ -1094,7 +1082,9 @@ export async function parseMembersExcel(file: File): Promise<{
       const departmentCode = String(
         r['Ban Ngành'] || r['Ban Nganh'] || r['departmentCode'] || 'Thanh Niên Nam'
       ).trim();
-      const unitCode = String(r['Đội / Uni'] || r['Doi / Uni'] || r['Uni'] || r['unitCode'] || '').trim();
+      const unitCode = String(
+        r['Đội / Uni'] || r['Doi / Uni'] || r['Uni'] || r['unitCode'] || ''
+      ).trim();
       const statusStr = String(r['Trạng Thái'] || 'Hoạt động').toLowerCase();
       const active =
         !statusStr.includes('tạm') && !statusStr.includes('ngưng') && !statusStr.includes('false');

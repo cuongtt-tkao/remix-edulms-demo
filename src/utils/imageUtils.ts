@@ -44,3 +44,63 @@ export async function compressImageFile(
     reader.readAsDataURL(file);
   });
 }
+
+const SAFE_RASTER_DATA_URI_RE =
+  /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_IMAGE_DATA_URL_LENGTH = 350000;
+
+/**
+ * Kiểm tra đường dẫn ảnh hợp lệ & an toàn (cho phép https://, đường dẫn nội bộ /..., hoặc ảnh nén base64).
+ * Chặn các giao thức nguy hiểm (javascript:, data:text/html, data:image/svg+xml...) và đường dẫn lỗi.
+ */
+export function validateImageUrl(
+  rawUrl?: string | null
+): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return { ok: true, url: '' };
+  }
+
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    if (/[\s"'<>]/.test(trimmed)) {
+      return { ok: false, error: 'Đường dẫn ảnh nội bộ chứa ký tự không hợp lệ.' };
+    }
+    return { ok: true, url: trimmed };
+  }
+
+  if (trimmed.toLowerCase().startsWith('data:')) {
+    if (!SAFE_RASTER_DATA_URI_RE.test(trimmed)) {
+      return {
+        ok: false,
+        error: 'Chỉ hỗ trợ dữ liệu ảnh nén chuẩn (JPEG, PNG, WebP, GIF).',
+      };
+    }
+    if (trimmed.length > MAX_IMAGE_DATA_URL_LENGTH) {
+      return {
+        ok: false,
+        error: 'Dung lượng ảnh quá lớn. Vui lòng chọn tệp ảnh nhỏ hơn hoặc tải ảnh từ máy.',
+      };
+    }
+    return { ok: true, url: trimmed };
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') {
+      return {
+        ok: false,
+        error: 'Link ảnh chỉ chấp nhận giao thức an toàn https:// (hoặc tải ảnh trực tiếp từ máy).',
+      };
+    }
+    if (trimmed.length > 2048) {
+      return { ok: false, error: 'Link ảnh quá dài (tối đa 2048 ký tự).' };
+    }
+    return { ok: true, url: trimmed };
+  } catch {
+    return {
+      ok: false,
+      error: 'Link ảnh không đúng định dạng URL (cần bắt đầu bằng https://).',
+    };
+  }
+}
+

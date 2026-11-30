@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
 import {
   doc,
   collection,
@@ -104,6 +104,7 @@ import {
   resolveCompanyCodesFromClusterIds,
 } from './utils/rbac';
 import { hashPersonalPin, verifyPersonalPin, isValidPersonalPin } from './utils/pinSecurity';
+import { validateImageUrl } from './utils/imageUtils';
 import {
   OperationType,
   handleFirestoreError,
@@ -116,26 +117,67 @@ import {
   SecurityGateMode,
   OnboardingSubmitData,
 } from './components/SecurityGateScreen';
-import { HeroBanner } from './components/HeroBanner';
-import { KpiCards } from './components/KpiCards';
-import { LeaderboardTable } from './components/LeaderboardTable';
-import { PodiumTop3 } from './components/PodiumTop3';
-import { RegionalStats } from './components/RegionalStats';
 import { DailyReportSection } from './components/DailyReportSection';
-import { DisciplesPage } from './components/DisciplesPage';
-import { DailyReportOverviewPage } from './components/DailyReportOverviewPage';
-import { EventHubPage } from './components/EventHubPage';
-import { EduLmsPage } from './components/EduLmsPage';
-import { EduCmsPage } from './components/EduCmsPage';
-import { WorkSchedulePage } from './components/WorkSchedulePage';
-import { AdminPanel, AdminSectionId } from './components/AdminPanel';
-import { ProfilePage } from './components/ProfilePage';
-import { AuthModal, RegistrationData } from './components/AuthModal';
-import { DetailModal } from './components/DetailModal';
-import { RegionalDetailModal } from './components/RegionalDetailModal';
-import { RulesModal } from './components/RulesModal';
-import { GratitudeCheerPage } from './components/GratitudeCheerPage';
 import { Footer } from './components/Footer';
+import type { AdminSectionId } from './components/AdminPanel';
+import type { RegistrationData } from './components/AuthModal';
+
+const HeroBanner = lazy(() =>
+  import('./components/HeroBanner').then((m) => ({ default: m.HeroBanner }))
+);
+const KpiCards = lazy(() =>
+  import('./components/KpiCards').then((m) => ({ default: m.KpiCards }))
+);
+const LeaderboardTable = lazy(() =>
+  import('./components/LeaderboardTable').then((m) => ({ default: m.LeaderboardTable }))
+);
+const PodiumTop3 = lazy(() =>
+  import('./components/PodiumTop3').then((m) => ({ default: m.PodiumTop3 }))
+);
+const RegionalStats = lazy(() =>
+  import('./components/RegionalStats').then((m) => ({ default: m.RegionalStats }))
+);
+const DisciplesPage = lazy(() =>
+  import('./components/DisciplesPage').then((m) => ({ default: m.DisciplesPage }))
+);
+const DailyReportOverviewPage = lazy(() =>
+  import('./components/DailyReportOverviewPage').then((m) => ({
+    default: m.DailyReportOverviewPage,
+  }))
+);
+const EventHubPage = lazy(() =>
+  import('./components/EventHubPage').then((m) => ({ default: m.EventHubPage }))
+);
+const EduLmsPage = lazy(() =>
+  import('./components/EduLmsPage').then((m) => ({ default: m.EduLmsPage }))
+);
+const EduCmsPage = lazy(() =>
+  import('./components/EduCmsPage').then((m) => ({ default: m.EduCmsPage }))
+);
+const WorkSchedulePage = lazy(() =>
+  import('./components/WorkSchedulePage').then((m) => ({ default: m.WorkSchedulePage }))
+);
+const AdminPanel = lazy(() =>
+  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel }))
+);
+const ProfilePage = lazy(() =>
+  import('./components/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const DetailModal = lazy(() =>
+  import('./components/DetailModal').then((m) => ({ default: m.DetailModal }))
+);
+const RegionalDetailModal = lazy(() =>
+  import('./components/RegionalDetailModal').then((m) => ({ default: m.RegionalDetailModal }))
+);
+const RulesModal = lazy(() =>
+  import('./components/RulesModal').then((m) => ({ default: m.RulesModal }))
+);
+const GratitudeCheerPage = lazy(() =>
+  import('./components/GratitudeCheerPage').then((m) => ({ default: m.GratitudeCheerPage }))
+);
 import { Shield, Lock, ArrowRight, Calendar, Award, Users, Sliders, Bell, X, AlertTriangle, Landmark, School } from 'lucide-react';
 import {
   auth,
@@ -4210,6 +4252,21 @@ export default function App() {
         : currentUser.unitCode || ''
       : currentUser.unitCode || '';
 
+    if (updated.avatarUrl !== undefined) {
+      const avatarCheck = validateImageUrl(updated.avatarUrl);
+      if (!avatarCheck.ok) {
+        showNotification(avatarCheck.error);
+        return false;
+      }
+    }
+    if (updated.coverUrl !== undefined) {
+      const coverCheck = validateImageUrl(updated.coverUrl);
+      if (!coverCheck.ok) {
+        showNotification(coverCheck.error);
+        return false;
+      }
+    }
+
     const wantsClearAvatar = updated.avatarUrl === '';
     const wantsClearCover = updated.coverUrl === '';
     const resolvedAvatarUrl =
@@ -5988,6 +6045,14 @@ export default function App() {
             </main>
           )}
 
+          <Suspense
+            fallback={
+              <div className="max-w-7xl mx-auto px-4 py-12 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
+                <div className="w-8 h-8 rounded-full border-3 border-blue-600/30 border-t-blue-600 animate-spin" />
+                <span className="text-xs font-semibold">Đang tải giao diện...</span>
+              </div>
+            }
+          >
           {/* TAB: BẢNG VINH DANH & SỰ KIỆN (Hỗ trợ bố cục Widget 1→8 tùy biến từ Admin) */}
           {activeTab === 'HONORS' && (() => {
             const orderedIds: HonorsWidgetId[] = [
@@ -6690,10 +6755,12 @@ export default function App() {
               if (sec === 'admin-section') setActiveTab('ADMIN');
             }}
           />
+          </Suspense>
         </div>
       </div>
 
       {/* Modals */}
+      <Suspense fallback={null}>
       <AuthModal
         isOpen={isAuthModalOpen}
         initialMode={authModalInitialMode}
@@ -6720,6 +6787,7 @@ export default function App() {
         activeEvent={activeEvent}
         defaultWeights={effectiveDefaultWeights}
       />
+      </Suspense>
 
       <MobileBottomNav
         activeTab={activeTab}

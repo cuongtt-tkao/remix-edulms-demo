@@ -1,4 +1,5 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+import { loadExcelJS } from './excelWorkbookHelper';
 import {
   EDU_CMS_STAGE_LABELS,
   EduCmsProfile,
@@ -306,7 +307,8 @@ export async function exportCmsAttendanceExcel(
   // =========================================================================
   // KHỞI TẠO WORKBOOK EXCELJS
   // =========================================================================
-  const wb = new ExcelJS.Workbook();
+  const ExcelJSLib = await loadExcelJS();
+  const wb = new ExcelJSLib.Workbook();
   wb.creator = 'Hành Thực Lực';
   wb.created = new Date();
 

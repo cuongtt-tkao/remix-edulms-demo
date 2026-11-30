@@ -979,14 +979,14 @@ export const DailyReportOverviewPage: React.FC<DailyReportOverviewPageProps> = (
 
   const canDownloadExcel = canExportExcel(currentUser?.role);
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!currentUser) return;
     if (!canExportExcel(currentUser.role)) {
       onShowNotification('Chỉ cấp TS, NQ (Cấp 4) trở lên mới được phép tải xuống Excel.');
       return;
     }
     try {
-      const summary = exportDailyReportsByRbacExcel({
+      const summary = await exportDailyReportsByRbacExcel({
         viewer: currentUser,
         dailyReports,
         members,

@@ -41,7 +41,7 @@ import {
   DEFAULT_EVENT_WEIGHTS,
 } from '../types/edulms';
 import { SPOTLIGHT_COVERS } from './HeroBanner';
-import { compressImageFile } from '../utils/imageUtils';
+import { compressImageFile, validateImageUrl } from '../utils/imageUtils';
 import { CustomSelect } from './CustomSelect';
 
 const METRIC_ICON_META: Record<
@@ -177,11 +177,16 @@ export const AdminBannerEventTab: React.FC<AdminBannerEventTabProps> = ({
       onShowNotification('Vui lòng nhập link ảnh hoặc chọn file ảnh từ máy.');
       return;
     }
+    const checked = validateImageUrl(newSlideUrl);
+    if (!checked.ok) {
+      onShowNotification(checked.error);
+      return;
+    }
     const slide: BannerSlide = {
       id: `slide-${Date.now()}`,
       title: newSlideTitle.trim() || 'Ảnh bìa mới',
       subtitle: newSlideSubtitle.trim() || 'Chiến dịch thi đua Hành Thực Lục',
-      url: newSlideUrl.trim(),
+      url: checked.url,
     };
     setSlides((prev) => [...prev, slide]);
     setNewSlideUrl('');
@@ -358,6 +363,12 @@ export const AdminBannerEventTab: React.FC<AdminBannerEventTabProps> = ({
       return;
     }
 
+    const bannerCheck = validateImageUrl(evBannerUrl);
+    if (!bannerCheck.ok) {
+      onShowNotification(bannerCheck.error);
+      return;
+    }
+
     setIsSavingEvent(true);
     try {
       const nowIso = new Date().toISOString();
@@ -367,7 +378,7 @@ export const AdminBannerEventTab: React.FC<AdminBannerEventTabProps> = ({
         title: evTitle.trim(),
         description: evDescription.trim(),
         rulesText: evRulesText.trim(),
-        bannerUrl: evBannerUrl.trim() || undefined,
+        bannerUrl: bannerCheck.url || undefined,
         startDate: evStartDate,
         endDate: evEndDate,
         isActive: evIsActive,
