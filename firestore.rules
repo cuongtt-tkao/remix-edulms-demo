@@ -325,6 +325,8 @@ service cloud.firestore {
       let approved = !('approvalStatus' in u) || u.approvalStatus == 'APPROVED';
       let targetOldLvl = roleLevel(resource.data.get('role', 'MEMBER'));
       let targetNewLvl = roleLevel(request.resource.data.get('role', 'MEMBER'));
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let isHighLeader = r in ['MANAGER', 'SION_LEADER'];
       return exists(uPath)
         && approved
         && (r in ['MANAGER', 'SION_LEADER', 'AREA_LEADER', 'UNI_LEADER'])
@@ -332,10 +334,23 @@ service cloud.firestore {
         && targetOldLvl < lvl
         && targetNewLvl < lvl
         && canSupervisorAccessOrg(resource.data)
-        && canSupervisorAccessOrg(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'role', 'roleUpdatedAt', 'managedClusterIds', 'managedCompanyCodes', 'managedAreaCodes', 'managedUnitCodes'
-        ])
+        && (isHighLeader || canSupervisorAccessOrg(request.resource.data))
+        && (
+          isHighLeader
+            ? changedKeys.hasOnly([
+                'role', 'roleUpdatedAt',
+                'managedClusterIds', 'managedCompanyCodes', 'managedAreaCodes', 'managedUnitCodes',
+                'companyCode', 'areaCode', 'unitCode', 'departmentCode'
+              ])
+            : changedKeys.hasOnly([
+                'role', 'roleUpdatedAt',
+                'managedClusterIds', 'managedCompanyCodes', 'managedAreaCodes', 'managedUnitCodes'
+              ])
+        )
+        && (!('companyCode' in request.resource.data) || (request.resource.data.companyCode is string && request.resource.data.companyCode.size() <= 30))
+        && (!('areaCode' in request.resource.data) || (request.resource.data.areaCode is string && request.resource.data.areaCode.size() <= 30))
+        && (!('unitCode' in request.resource.data) || (request.resource.data.unitCode is string && request.resource.data.unitCode.size() <= 50))
+        && (!('departmentCode' in request.resource.data) || (request.resource.data.departmentCode is string && request.resource.data.departmentCode.size() <= 50))
         && (!('roleUpdatedAt' in request.resource.data) || (request.resource.data.roleUpdatedAt is string && request.resource.data.roleUpdatedAt.size() <= 50))
         && request.resource.data.get('managedClusterIds', []) == resource.data.get('managedClusterIds', [])
         && grantListWithin('managedCompanyCodes', (r in ['MANAGER', 'SION_LEADER', 'AREA_LEADER']) ? actorCompanyScope(u) : [])
@@ -1182,9 +1197,21 @@ service cloud.firestore {
           request.auth.uid == uid
           && (!('pinHash' in request.resource.data) || (request.resource.data.pinHash is string && request.resource.data.pinHash.size() >= 16 && request.resource.data.pinHash.size() <= 128))
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-            'approvalStatus', 'approvedBy', 'approvedAt', 'rejectionReason',
-            'memberId', 'companyCode', 'areaCode', 'unitCode', 'departmentCode'
+            'approvalStatus', 'approvedBy', 'approvedAt', 'rejectionReason', 'memberId'
           ])
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'companyCode', 'areaCode', 'unitCode', 'departmentCode'
+            ])
+            || (
+              isApprovedProfile()
+              && get(userDocPath()).data.get('role', 'MEMBER') in ['MANAGER', 'SION_LEADER']
+              && (!('companyCode' in request.resource.data) || (request.resource.data.companyCode is string && request.resource.data.companyCode.size() <= 30))
+              && (!('areaCode' in request.resource.data) || (request.resource.data.areaCode is string && request.resource.data.areaCode.size() <= 30))
+              && (!('unitCode' in request.resource.data) || (request.resource.data.unitCode is string && request.resource.data.unitCode.size() <= 50))
+              && (!('departmentCode' in request.resource.data) || (request.resource.data.departmentCode is string && request.resource.data.departmentCode.size() <= 50))
+            )
+          )
           && (
             (
               !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedClusterIds', 'managedCompanyCodes', 'managedAreaCodes', 'managedUnitCodes'])
@@ -1358,19 +1385,41 @@ service cloud.firestore {
       allow update: if isApprovedUser() && (
         (
           id == ownMemberId()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'fullName', 'avatarUrl', 'coverUrl', 'bio',
-            'dailyResults', 'dailyGoals', 'score', 'targets', 'goals', 'results'
-          ])
           && request.resource.data.active == resource.data.active
-          && request.resource.data.companyCode == resource.data.companyCode
-          && request.resource.data.areaCode == resource.data.areaCode
+          && (
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'fullName', 'avatarUrl', 'coverUrl', 'bio',
+                'dailyResults', 'dailyGoals', 'score', 'targets', 'goals', 'results'
+              ])
+              && request.resource.data.companyCode == resource.data.companyCode
+              && request.resource.data.areaCode == resource.data.areaCode
+            )
+            || (
+              (isManager() || isSionLeader())
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'fullName', 'avatarUrl', 'coverUrl', 'bio',
+                'dailyResults', 'dailyGoals', 'score', 'targets', 'goals', 'results',
+                'companyCode', 'areaCode', 'departmentCode', 'unitCode'
+              ])
+              && request.resource.data.companyCode is string && request.resource.data.companyCode.size() <= 30
+              && request.resource.data.areaCode is string && request.resource.data.areaCode.size() <= 30
+            )
+          )
         )
         || isAdmin()
         || (
-          (isManager() || isSionLeader() || isAreaLeader() || isUniLeader())
+          (isManager() || isSionLeader())
+          && canSupervisorAccessOrg(resource.data)
+          && request.resource.data.companyCode is string && request.resource.data.companyCode.size() <= 30
+          && request.resource.data.areaCode is string && request.resource.data.areaCode.size() <= 30
+        )
+        || (
+          (isAreaLeader() || isUniLeader())
           && canSupervisorAccessOrg(resource.data)
           && canSupervisorAccessOrg(request.resource.data)
+          && request.resource.data.companyCode == resource.data.companyCode
+          && request.resource.data.areaCode == resource.data.areaCode
         )
       );
 

@@ -361,6 +361,61 @@ export function resolveUserApprovalStatus(
   return 'APPROVED';
 }
 
+export interface DeduplicatedPendingResult {
+  primaryUsers: UserAccount[];
+  duplicateIds: Set<string>;
+  duplicateIdsByPrimaryId: Record<string, string[]>;
+}
+
+/**
+ * Khử trùng danh sách tài khoản PENDING theo Gmail chuẩn hóa (email.trim().toLowerCase()).
+ * Ưu tiên giữ 1 bản ghi đầy đủ thông tin (có Sion/KV/PIN) và mới nhất cho mỗi Gmail.
+ */
+export function dedupePendingUsersByEmail(users: UserAccount[]): DeduplicatedPendingResult {
+  const pending = (users || []).filter((u) => resolveUserApprovalStatus(u) === 'PENDING');
+
+  const scoreCandidate = (u: UserAccount): number => {
+    let s = 0;
+    if ((u.companyCode || '').trim()) s += 2;
+    if ((u.areaCode || '').trim()) s += 2;
+    if ((u.pinHash || '').trim()) s += 1;
+    if ((u.fullName || '').trim()) s += 1;
+    return s;
+  };
+
+  const sorted = [...pending].sort((a, b) => {
+    const scoreDiff = scoreCandidate(b) - scoreCandidate(a);
+    if (scoreDiff !== 0) return scoreDiff;
+    const dateDiff = (b.createdAt || '').localeCompare(a.createdAt || '');
+    if (dateDiff !== 0) return dateDiff;
+    return (b.id || '').localeCompare(a.id || '');
+  });
+
+  const primaryByEmail = new Map<string, UserAccount>();
+  const duplicateIds = new Set<string>();
+  const duplicateIdsByPrimaryId: Record<string, string[]> = {};
+
+  for (const u of sorted) {
+    const emailKey = (u.email || '').trim().toLowerCase() || `__id:${u.id}`;
+    const existingPrimary = primaryByEmail.get(emailKey);
+    if (!existingPrimary) {
+      primaryByEmail.set(emailKey, u);
+    } else {
+      duplicateIds.add(u.id);
+      if (!duplicateIdsByPrimaryId[existingPrimary.id]) {
+        duplicateIdsByPrimaryId[existingPrimary.id] = [];
+      }
+      duplicateIdsByPrimaryId[existingPrimary.id].push(u.id);
+    }
+  }
+
+  return {
+    primaryUsers: Array.from(primaryByEmail.values()),
+    duplicateIds,
+    duplicateIdsByPrimaryId,
+  };
+}
+
 export type ReactionType = 'heart' | 'pray' | 'praise' | 'fire' | 'blessing' | 'like';
 
 export interface ReactionCounts {

@@ -41,6 +41,7 @@ import {
   DEFAULT_SECURITY_CONFIG,
   ApprovalStatus,
   resolveUserApprovalStatus,
+  dedupePendingUsersByEmail,
   formatCompanyDisplayName,
   getRoleLevel,
   getMaxAssignableRoleLevel,
@@ -197,6 +198,8 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
   }, [currentUser]);
 
   const isAdminOrSuperAdmin = isSuperAdmin || currentUser?.role === 'ADMIN';
+  const canEditSubordinateHomeOrg =
+    isAdminOrSuperAdmin || getRoleLevel(currentUser?.role) >= 4;
   const maxAssignableLevel = getMaxAssignableRoleLevel(currentUser?.role);
   const canAssignAnyRole = maxAssignableLevel > 0;
 
@@ -273,13 +276,20 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
     );
   }, [usersList, isAdminOrSuperAdmin, currentUser]);
 
-  const pendingUsers = useMemo(
-    () =>
-      visibleUsersForActor
-        .filter((u) => resolveUserApprovalStatus(u) === 'PENDING')
-        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+  const pendingDedupe = useMemo(
+    () => dedupePendingUsersByEmail(visibleUsersForActor),
     [visibleUsersForActor]
   );
+
+  const pendingUsers = useMemo(
+    () =>
+      [...pendingDedupe.primaryUsers].sort((a, b) =>
+        (b.createdAt || '').localeCompare(a.createdAt || '')
+      ),
+    [pendingDedupe]
+  );
+
+  const duplicatePendingIds = pendingDedupe.duplicateIds;
 
   const rejectedUsersCount = useMemo(
     () => visibleUsersForActor.filter((u) => resolveUserApprovalStatus(u) === 'REJECTED').length,
@@ -312,6 +322,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
 
   const filteredUsers = useMemo(() => {
     return visibleUsersForActor.filter((u) => {
+      if (duplicatePendingIds.has(u.id)) return false;
       const effectiveRole = resolveEffectiveRole(u);
       if (roleFilter !== 'ALL' && effectiveRole !== roleFilter) return false;
 
@@ -329,7 +340,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
       }
       return true;
     });
-  }, [visibleUsersForActor, roleFilter, approvalFilter, searchQuery, preAssignedRoles]);
+  }, [visibleUsersForActor, duplicatePendingIds, roleFilter, approvalFilter, searchQuery, preAssignedRoles]);
 
   const parseUnitList = (raw: string): string[] =>
     raw
@@ -646,7 +657,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
     }
 
     const homeUnitPatch: Pick<ScopeSelection, 'companyCode' | 'areaCode' | 'unitCode'> =
-      isAdminOrSuperAdmin
+      canEditSubordinateHomeOrg
         ? {
             ...(modalHomeCompany.trim() ? { companyCode: modalHomeCompany.trim() } : {}),
             ...(modalHomeArea.trim() ? { areaCode: cleanRawAreaCode(modalHomeArea) } : {}),
@@ -1805,12 +1816,18 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                             )
                           )}
 
-                          {canModifyThisUserRole && SCOPE_ENABLED_ROLES.includes(effectiveRole) && (
+                          {canModifyThisUserRole &&
+                            (SCOPE_ENABLED_ROLES.includes(effectiveRole) ||
+                              canEditSubordinateHomeOrg) && (
                             <button
                               type="button"
                               onClick={() => openScopeModal(user, effectiveRole)}
                               className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 cursor-pointer shrink-0"
-                              title="Chọn Sion / Khu vực / Uni phụ trách"
+                              title={
+                                canEditSubordinateHomeOrg
+                                  ? 'Sửa Sion / Khu vực / Phạm vi quản lý'
+                                  : 'Chọn Sion / Khu vực / Uni phụ trách'
+                              }
                             >
                               <SlidersHorizontal className="w-3.5 h-3.5" />
                             </button>
@@ -2052,12 +2069,17 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                                 />
                               </div>
 
-                              {SCOPE_ENABLED_ROLES.includes(effectiveRole) && (
+                              {(SCOPE_ENABLED_ROLES.includes(effectiveRole) ||
+                                canEditSubordinateHomeOrg) && (
                                 <button
                                   type="button"
                                   onClick={() => openScopeModal(user, effectiveRole)}
                                   className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 cursor-pointer shrink-0"
-                                  title="Chọn Sion / Khu vực / Uni phụ trách"
+                                  title={
+                                    canEditSubordinateHomeOrg
+                                      ? 'Sửa Sion / Khu vực / Phạm vi quản lý'
+                                      : 'Chọn Sion / Khu vực / Uni phụ trách'
+                                  }
                                 >
                                   <SlidersHorizontal className="w-3.5 h-3.5" />
                                 </button>
@@ -2429,7 +2451,7 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
               />
             </div>
 
-            {isAdminOrSuperAdmin && (
+            {canEditSubordinateHomeOrg && (
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                 <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
                   Đơn vị sinh hoạt trực thuộc:
@@ -2461,63 +2483,78 @@ export const RoleManagementTab: React.FC<RoleManagementTabProps> = ({
                           setModalHomeArea('');
                         }
                       }}
-                      options={
-                        companies.length > 0
-                          ? companies.map((c) => ({
-                              value: c.code,
-                              label: formatCompanyDisplayName(c.name, c.code),
-                              badge: c.code,
-                            }))
-                          : [{ value: modalHomeCompany || '', label: modalHomeCompany || 'Chưa có Sion' }]
-                      }
+                      options={(() => {
+                        const visibleComps = companies.filter(
+                          (c) =>
+                            c.active !== false ||
+                            normalizeOrgCode(c.code) === normalizeOrgCode(modalHomeCompany)
+                        );
+                        if (visibleComps.length > 0) {
+                          return visibleComps.map((c) => ({
+                            value: c.code,
+                            label: formatCompanyDisplayName(c.name, c.code),
+                            badge: c.code,
+                          }));
+                        }
+                        return [
+                          {
+                            value: modalHomeCompany || '',
+                            label: modalHomeCompany || 'Chưa có Sion',
+                          },
+                        ];
+                      })()}
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                       Khu vực
                     </label>
-                    <CustomSelect
-                      size="sm"
-                      searchable={false}
-                      value={modalHomeArea}
-                      onChange={setModalHomeArea}
-                      options={(() => {
-                        const list = areas.filter(
-                          (a) =>
-                            normalizeOrgCode(a.companyCode) === normalizeOrgCode(modalHomeCompany) &&
-                            a.active !== false
+                    {(() => {
+                      const list = areas.filter(
+                        (a) =>
+                          normalizeOrgCode(a.companyCode) === normalizeOrgCode(modalHomeCompany) &&
+                          (a.active !== false ||
+                            normalizeOrgCode(a.code) === normalizeOrgCode(modalHomeArea))
+                      );
+                      if (list.length > 0) {
+                        return (
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
+                            value={modalHomeArea}
+                            onChange={setModalHomeArea}
+                            options={list.map((a) => ({
+                              value: a.code,
+                              label: a.name || `KV ${a.code}`,
+                              badge: a.code,
+                            }))}
+                          />
                         );
-                        if (list.length > 0) {
-                          return list.map((a) => ({
-                            value: a.code,
-                            label: a.name || `KV ${a.code}`,
-                            badge: a.code,
-                          }));
-                        }
-                        return [
-                          {
-                            value: modalHomeArea || '',
-                            label: modalHomeArea ? `KV ${modalHomeArea}` : 'Chưa có KV',
-                          },
-                        ];
-                      })()}
-                    />
+                      }
+                      return (
+                        <input
+                          type="text"
+                          value={modalHomeArea}
+                          onChange={(e) => setModalHomeArea(e.target.value)}
+                          placeholder="VD: 1.1..."
+                          className="w-full px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                        />
+                      );
+                    })()}
                   </div>
                 </div>
-                {(modalRole === 'AREA_LEADER' || modalRole === 'UNI_LEADER' || Boolean(modalHomeUnit)) && (
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                      Đội / Uni trực thuộc (tùy chọn)
-                    </label>
-                    <input
-                      type="text"
-                      value={modalHomeUnit}
-                      onChange={(e) => setModalHomeUnit(e.target.value)}
-                      placeholder="VD: Uni 1..."
-                      className="w-full px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                    />
-                  </div>
-                )}
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                    Đội / Uni trực thuộc (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={modalHomeUnit}
+                    onChange={(e) => setModalHomeUnit(e.target.value)}
+                    placeholder="VD: Uni 1..."
+                    className="w-full px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  />
+                </div>
               </div>
             )}
 

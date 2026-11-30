@@ -63,6 +63,7 @@ import {
   SystemSecurityConfig,
   OrgDeleteAttachedMode,
   resolveUserApprovalStatus,
+  dedupePendingUsersByEmail,
   DEFAULT_EVENT_WEIGHTS,
   getRoleLevel,
   ROLE_DISPLAY_META,
@@ -323,7 +324,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const pendingApprovalCount = React.useMemo(
     () =>
       isAdmin
-        ? (usersList || []).filter((u) => resolveUserApprovalStatus(u) === 'PENDING').length
+        ? dedupePendingUsersByEmail(usersList || []).primaryUsers.length
         : 0,
     [usersList, isAdmin]
   );
@@ -3212,32 +3213,116 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-600 mb-1">Sion / Công ty</label>
-                        <CustomSelect
-                          size="sm"
-                          disabled={!isAdmin && scopedCompanies.length <= 1}
-                          value={editingMember.companyCode}
-                          onChange={(val) => setEditingMember({ ...editingMember, companyCode: val })}
-                          options={(isAdmin ? companies : scopedCompanies).map((c) => ({
-                            value: c.code,
-                            label: c.name,
-                            badge: c.code,
-                          }))}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-600 mb-1">Khu vực</label>
-                        <input
-                          type="text"
-                          disabled={!isAdmin && actorRoleLevel <= 3 && scopedAreas.length <= 1}
-                          value={editingMember.areaCode}
-                          onChange={(e) => setEditingMember({ ...editingMember, areaCode: e.target.value })}
-                          className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-60"
-                        />
-                      </div>
-                    </div>
+                    {(() => {
+                      const editingLinkedUser = (usersList || []).find(
+                        (u) =>
+                          (u.memberId && u.memberId === editingMember.id) ||
+                          u.id === editingMember.id.replace(/^m-/, '')
+                      );
+                      const canEditMemberOrg =
+                        isAdmin ||
+                        (actorRoleLevel >= 4 &&
+                          (!editingLinkedUser ||
+                            editingLinkedUser.id === currentUser?.id ||
+                            getRoleLevel(editingLinkedUser.role) < actorRoleLevel));
+                      const editableCompanyOptions = (
+                        canEditMemberOrg
+                          ? companies.filter(
+                              (c) =>
+                                c.active !== false ||
+                                normalizeOrgCode(c.code) ===
+                                  normalizeOrgCode(editingMember.companyCode)
+                            )
+                          : scopedCompanies
+                      ).map((c) => ({
+                        value: c.code,
+                        label: c.name,
+                        badge: c.code,
+                      }));
+                      const areasForEditingCompany = areas.filter(
+                        (a) =>
+                          normalizeOrgCode(a.companyCode) ===
+                            normalizeOrgCode(editingMember.companyCode) &&
+                          (a.active !== false ||
+                            normalizeOrgCode(a.code) === normalizeOrgCode(editingMember.areaCode))
+                      );
+
+                      return (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-xs font-bold text-slate-600 mb-1">
+                              Sion / Công ty
+                            </label>
+                            <CustomSelect
+                              size="sm"
+                              disabled={!canEditMemberOrg}
+                              value={editingMember.companyCode}
+                              onChange={(val) => {
+                                if (!canEditMemberOrg) return;
+                                const nextAreas = areas.filter(
+                                  (a) =>
+                                    normalizeOrgCode(a.companyCode) === normalizeOrgCode(val) &&
+                                    a.active !== false
+                                );
+                                const keepCurrentArea = nextAreas.some(
+                                  (a) =>
+                                    normalizeOrgCode(a.code) ===
+                                    normalizeOrgCode(editingMember.areaCode)
+                                );
+                                setEditingMember({
+                                  ...editingMember,
+                                  companyCode: val,
+                                  areaCode: keepCurrentArea
+                                    ? editingMember.areaCode
+                                    : nextAreas[0]?.code || '',
+                                });
+                              }}
+                              options={
+                                editableCompanyOptions.length > 0
+                                  ? editableCompanyOptions
+                                  : [
+                                      {
+                                        value: editingMember.companyCode || '',
+                                        label: editingMember.companyCode || 'Chưa có Sion',
+                                      },
+                                    ]
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-slate-600 mb-1">
+                              Khu vực
+                            </label>
+                            {areasForEditingCompany.length > 0 ? (
+                              <CustomSelect
+                                size="sm"
+                                disabled={!canEditMemberOrg}
+                                value={editingMember.areaCode}
+                                onChange={(val) => {
+                                  if (!canEditMemberOrg) return;
+                                  setEditingMember({ ...editingMember, areaCode: val });
+                                }}
+                                options={areasForEditingCompany.map((a) => ({
+                                  value: a.code,
+                                  label: a.name || `KV ${a.code}`,
+                                  badge: a.code,
+                                }))}
+                              />
+                            ) : (
+                              <input
+                                type="text"
+                                disabled={!canEditMemberOrg}
+                                value={editingMember.areaCode}
+                                onChange={(e) =>
+                                  setEditingMember({ ...editingMember, areaCode: e.target.value })
+                                }
+                                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-60"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="block text-xs font-bold text-slate-600 mb-1">Đội / Uni</label>

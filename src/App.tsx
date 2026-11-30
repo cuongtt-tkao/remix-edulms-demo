@@ -69,6 +69,7 @@ import {
   SystemOrgSyncConfig,
   OrgDeleteAttachedMode,
   resolveUserApprovalStatus,
+  dedupePendingUsersByEmail,
   canAccessAdminPanel,
   getRoleLevel,
 } from './types/edulms';
@@ -793,10 +794,11 @@ export default function App() {
         const serverSynced = !snap.metadata.fromCache && !snap.metadata.hasPendingWrites;
         if (serverSynced) setUsersLoaded(true);
 
-        const currentPending = list
-          .filter((u) => resolveUserApprovalStatus(u) === 'PENDING')
-          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        const currentPendingSet = new Set(currentPending.map((u) => u.id));
+        const currentPending = dedupePendingUsersByEmail(list)
+          .primaryUsers.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        const pendingEmailKey = (u: UserAccount) =>
+          (u.email || '').trim().toLowerCase() || `__id:${u.id}`;
+        const currentPendingSet = new Set(currentPending.map(pendingEmailKey));
 
         if (seenPendingUidsRef.current === null) {
           // Chờ snapshot xác thực từ máy chủ (hoặc nếu cache đã có dữ liệu) mới chốt mốc ban đầu
@@ -820,7 +822,7 @@ export default function App() {
         }
 
         const newlyArrived = currentPending.filter(
-          (u) => !seenPendingUidsRef.current!.has(u.id)
+          (u) => !seenPendingUidsRef.current!.has(pendingEmailKey(u))
         );
         seenPendingUidsRef.current = currentPendingSet;
 
@@ -1016,9 +1018,9 @@ export default function App() {
 
   const pendingApprovalUsers = useMemo(
     () =>
-      usersList
-        .filter((u) => resolveUserApprovalStatus(u) === 'PENDING')
-        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+      dedupePendingUsersByEmail(usersList).primaryUsers.sort((a, b) =>
+        (b.createdAt || '').localeCompare(a.createdAt || '')
+      ),
     [usersList]
   );
   const [dismissedPendingSignature, setDismissedPendingSignature] = useState<string>('');
@@ -3245,9 +3247,37 @@ export default function App() {
       );
     }
 
-    await batch.commit();
-
     const cleanTargetEmail = (targetUser.email || '').trim().toLowerCase();
+    const duplicatePendingUsers = cleanTargetEmail
+      ? usersList.filter(
+          (u) =>
+            u.id !== targetUser.id &&
+            resolveUserApprovalStatus(u) === 'PENDING' &&
+            (u.email || '').trim().toLowerCase() === cleanTargetEmail
+        )
+      : [];
+
+    duplicatePendingUsers.forEach((dup) => {
+      const dupMemberId = dup.memberId || `m-${dup.id}`;
+      if (isSuperAdminUser) {
+        batch.delete(doc(db, 'users', dup.id));
+        if (members.some((m) => m.id === dupMemberId)) {
+          batch.delete(doc(db, 'members', dupMemberId));
+        }
+      } else {
+        batch.update(doc(db, 'users', dup.id), {
+          approvalStatus: 'REJECTED',
+          approvedBy: approverName,
+          approvedAt: nowIso,
+          rejectionReason: 'Tự động ẩn do trùng Gmail với tài khoản đã phê duyệt',
+        });
+        if (members.some((m) => m.id === dupMemberId)) {
+          batch.set(doc(db, 'members', dupMemberId), { active: false }, { merge: true });
+        }
+      }
+    });
+
+    await batch.commit();
     if (
       canAssignRole &&
       cleanTargetEmail &&
@@ -3327,10 +3357,15 @@ export default function App() {
       }
     }
 
+    const dupUserIds = new Set(duplicatePendingUsers.map((d) => d.id));
+    const dupMemberIds = new Set(duplicatePendingUsers.map((d) => d.memberId || `m-${d.id}`));
+
     setUsersList((prev) =>
-      prev.map((u) =>
-        u.id === targetUser.id
-          ? {
+      prev
+        .filter((u) => !(isSuperAdminUser && dupUserIds.has(u.id)))
+        .map((u) => {
+          if (u.id === targetUser.id) {
+            return {
               ...u,
               approvalStatus: 'APPROVED',
               approvedBy: approverName,
@@ -3341,10 +3376,27 @@ export default function App() {
               ...(nextUnit ? { unitCode: nextUnit } : {}),
               role: nextRole,
               ...(canAssignRole ? { roleUpdatedAt: nowIso } : {}),
-            }
-          : u
-      )
+            };
+          }
+          if (!isSuperAdminUser && dupUserIds.has(u.id)) {
+            return {
+              ...u,
+              approvalStatus: 'REJECTED',
+              approvedBy: approverName,
+              approvedAt: nowIso,
+              rejectionReason: 'Tự động ẩn do trùng Gmail với tài khoản đã phê duyệt',
+            };
+          }
+          return u;
+        })
     );
+    if (dupMemberIds.size > 0) {
+      setMembers((prev) =>
+        isSuperAdminUser
+          ? prev.filter((m) => !dupMemberIds.has(m.id))
+          : prev.map((m) => (dupMemberIds.has(m.id) ? { ...m, active: false } : m))
+      );
+    }
     showNotification(
       !areaAlreadyExists && nextArea
         ? `Đã phê duyệt "${targetUser.fullName}" và tự động thêm KV ${nextArea} (${nextCompany})!`
@@ -3363,6 +3415,16 @@ export default function App() {
     const cleanReason = (reason || '').trim().slice(0, 300);
     const memberId = targetUser.memberId || `m-${targetUser.id}`;
 
+    const cleanTargetEmail = (targetUser.email || '').trim().toLowerCase();
+    const duplicatePendingUsers = cleanTargetEmail
+      ? usersList.filter(
+          (u) =>
+            u.id !== targetUser.id &&
+            resolveUserApprovalStatus(u) === 'PENDING' &&
+            (u.email || '').trim().toLowerCase() === cleanTargetEmail
+        )
+      : [];
+
     const batch = writeBatch(db);
     batch.update(doc(db, 'users', targetUser.id), {
       approvalStatus: 'REJECTED',
@@ -3373,21 +3435,64 @@ export default function App() {
     if (members.some((m) => m.id === memberId)) {
       batch.set(doc(db, 'members', memberId), { active: false }, { merge: true });
     }
+
+    duplicatePendingUsers.forEach((dup) => {
+      const dupMemberId = dup.memberId || `m-${dup.id}`;
+      if (isSuperAdminUser) {
+        batch.delete(doc(db, 'users', dup.id));
+        if (members.some((m) => m.id === dupMemberId)) {
+          batch.delete(doc(db, 'members', dupMemberId));
+        }
+      } else {
+        batch.update(doc(db, 'users', dup.id), {
+          approvalStatus: 'REJECTED',
+          approvedBy: approverName,
+          approvedAt: nowIso,
+          rejectionReason: cleanReason || 'Tự động ẩn do trùng Gmail đã bị từ chối',
+        });
+        if (members.some((m) => m.id === dupMemberId)) {
+          batch.set(doc(db, 'members', dupMemberId), { active: false }, { merge: true });
+        }
+      }
+    });
+
     await batch.commit();
 
+    const dupUserIds = new Set(duplicatePendingUsers.map((d) => d.id));
+    const dupMemberIds = new Set(duplicatePendingUsers.map((d) => d.memberId || `m-${d.id}`));
+
     setUsersList((prev) =>
-      prev.map((u) =>
-        u.id === targetUser.id
-          ? {
+      prev
+        .filter((u) => !(isSuperAdminUser && dupUserIds.has(u.id)))
+        .map((u) => {
+          if (u.id === targetUser.id) {
+            return {
               ...u,
               approvalStatus: 'REJECTED',
               approvedBy: approverName,
               approvedAt: nowIso,
               rejectionReason: cleanReason,
-            }
-          : u
-      )
+            };
+          }
+          if (!isSuperAdminUser && dupUserIds.has(u.id)) {
+            return {
+              ...u,
+              approvalStatus: 'REJECTED',
+              approvedBy: approverName,
+              approvedAt: nowIso,
+              rejectionReason: cleanReason || 'Tự động ẩn do trùng Gmail đã bị từ chối',
+            };
+          }
+          return u;
+        })
     );
+    if (dupMemberIds.size > 0) {
+      setMembers((prev) =>
+        isSuperAdminUser
+          ? prev.filter((m) => !dupMemberIds.has(m.id))
+          : prev.map((m) => (dupMemberIds.has(m.id) ? { ...m, active: false } : m))
+      );
+    }
     showNotification(`Đã từ chối yêu cầu đăng ký của "${targetUser.fullName}".`);
   };
 
@@ -3493,12 +3598,18 @@ export default function App() {
     }
 
     const nowIso = new Date().toISOString();
+    const canEditSubordinateOrg =
+      isAdminUser || getRoleLevel(effectiveCurrentUser?.role) >= 4;
     const nextHomeCompany =
-      isAdminUser && scope?.companyCode !== undefined ? scope.companyCode.trim() : undefined;
+      canEditSubordinateOrg && scope?.companyCode !== undefined
+        ? scope.companyCode.trim()
+        : undefined;
     const nextHomeArea =
-      isAdminUser && scope?.areaCode !== undefined ? cleanRawAreaCode(scope.areaCode) : undefined;
+      canEditSubordinateOrg && scope?.areaCode !== undefined
+        ? cleanRawAreaCode(scope.areaCode)
+        : undefined;
     const nextHomeUnit =
-      isAdminUser && scope?.unitCode !== undefined ? scope.unitCode.trim() : undefined;
+      canEditSubordinateOrg && scope?.unitCode !== undefined ? scope.unitCode.trim() : undefined;
 
     const cleanPatch = JSON.parse(
       JSON.stringify({
@@ -3534,7 +3645,7 @@ export default function App() {
       }
 
       if (
-        isAdminUser &&
+        canEditSubordinateOrg &&
         (nextHomeCompany !== undefined || nextHomeArea !== undefined || nextHomeUnit !== undefined)
       ) {
         const linkedMemberId = targetUserObj?.memberId || `m-${targetUserId}`;
@@ -3832,8 +3943,15 @@ export default function App() {
     updated.push(newAssignment);
     setPreAssignedRoles(updated);
 
-    const target = usersList.find((u) => (u.email || '').toLowerCase().trim() === cleanEmail);
+    const matchingCandidates = usersList.filter(
+      (u) => (u.email || '').toLowerCase().trim() === cleanEmail
+    );
+    const target =
+      matchingCandidates.find((u) => resolveUserApprovalStatus(u) === 'APPROVED') ||
+      dedupePendingUsersByEmail(matchingCandidates).primaryUsers[0] ||
+      matchingCandidates[0];
     if (target) {
+      const approverName = effectiveCurrentUser?.fullName || 'Admin';
       const needsApproval = resolveUserApprovalStatus(target) !== 'APPROVED';
       const targetPatch: Record<string, unknown> = JSON.parse(
         JSON.stringify({
@@ -3854,14 +3972,35 @@ export default function App() {
           ...(needsApproval
             ? {
                 approvalStatus: 'APPROVED',
-                approvedBy: effectiveCurrentUser?.fullName || 'Admin',
+                approvedBy: approverName,
                 approvedAt: nowIso,
               }
             : {}),
         })
       );
+
+      const dupPending = matchingCandidates.filter(
+        (u) => u.id !== target.id && resolveUserApprovalStatus(u) === 'PENDING'
+      );
+      const dupUserIds = new Set(dupPending.map((d) => d.id));
+      const dupMemberIds = new Set(dupPending.map((d) => d.memberId || `m-${d.id}`));
+
       setUsersList((prev) =>
-        prev.map((u) => (u.id === target.id ? { ...u, ...targetPatch } : u))
+        prev
+          .filter((u) => !(isSuperAdminUser && dupUserIds.has(u.id)))
+          .map((u) => {
+            if (u.id === target.id) return { ...u, ...targetPatch };
+            if (!isSuperAdminUser && dupUserIds.has(u.id)) {
+              return {
+                ...u,
+                approvalStatus: 'REJECTED',
+                approvedBy: approverName,
+                approvedAt: nowIso,
+                rejectionReason: 'Tự động ẩn do trùng Gmail với tài khoản đã phân quyền',
+              };
+            }
+            return u;
+          })
       );
       await updateDoc(doc(db, 'users', target.id), {
         ...targetPatch,
@@ -3873,6 +4012,37 @@ export default function App() {
         if (members.some((m) => m.id === targetMemberId)) {
           await setDoc(doc(db, 'members', targetMemberId), { active: true }, { merge: true }).catch(
             (e) => console.warn('Lỗi kích hoạt thành viên:', e)
+          );
+        }
+      }
+
+      if (dupPending.length > 0) {
+        const dupBatch = writeBatch(db);
+        dupPending.forEach((dup) => {
+          const dupMemberId = dup.memberId || `m-${dup.id}`;
+          if (isSuperAdminUser) {
+            dupBatch.delete(doc(db, 'users', dup.id));
+            if (members.some((m) => m.id === dupMemberId)) {
+              dupBatch.delete(doc(db, 'members', dupMemberId));
+            }
+          } else {
+            dupBatch.update(doc(db, 'users', dup.id), {
+              approvalStatus: 'REJECTED',
+              approvedBy: approverName,
+              approvedAt: nowIso,
+              rejectionReason: 'Tự động ẩn do trùng Gmail với tài khoản đã phân quyền',
+            });
+            if (members.some((m) => m.id === dupMemberId)) {
+              dupBatch.set(doc(db, 'members', dupMemberId), { active: false }, { merge: true });
+            }
+          }
+        });
+        await dupBatch.commit().catch((e) => console.warn('Lỗi dọn bản ghi PENDING trùng Gmail:', e));
+        if (dupMemberIds.size > 0) {
+          setMembers((prev) =>
+            isSuperAdminUser
+              ? prev.filter((m) => !dupMemberIds.has(m.id))
+              : prev.map((m) => (dupMemberIds.has(m.id) ? { ...m, active: false } : m))
           );
         }
       }
@@ -4229,7 +4399,7 @@ export default function App() {
       }
     }
 
-    const canEditOrg = isAdminUser;
+    const canEditOrg = getRoleLevel(effectiveCurrentUser?.role || currentUser.role) >= 4;
     const requestedOrgChange =
       updated.companyCode !== currentUser.companyCode ||
       updated.areaCode !== currentUser.areaCode ||
@@ -5669,7 +5839,52 @@ export default function App() {
     ensureAreaExistsForOrg(member.companyCode, cleanArea);
   };
   const handleUpdateMember = (member: Member) => {
-    setMembers((prev) => prev.map((m) => (m.id === member.id ? member : m)));
+    const cleanArea = cleanRawAreaCode(member.areaCode);
+    const normalizedMember: Member = {
+      ...member,
+      areaCode: cleanArea,
+    };
+    const prevMember = members.find((m) => m.id === normalizedMember.id);
+    setMembers((prev) => prev.map((m) => (m.id === normalizedMember.id ? normalizedMember : m)));
+
+    if (!prevMember) return;
+    const orgChanged =
+      normalizedMember.companyCode !== prevMember.companyCode ||
+      normalizedMember.areaCode !== prevMember.areaCode ||
+      normalizedMember.departmentCode !== prevMember.departmentCode ||
+      (normalizedMember.unitCode || '') !== (prevMember.unitCode || '');
+    if (!orgChanged) return;
+
+    const linkedUser = usersList.find(
+      (u) =>
+        (u.memberId && u.memberId === normalizedMember.id) ||
+        u.id === normalizedMember.id.replace(/^m-/, '')
+    );
+    if (!linkedUser) return;
+
+    const actorLvl = getRoleLevel(effectiveCurrentUser?.role);
+    const canSyncLinkedUserOrg =
+      isAdminUser ||
+      (actorLvl >= 4 &&
+        (linkedUser.id === effectiveCurrentUser?.id ||
+          getRoleLevel(linkedUser.role) < actorLvl));
+    if (!canSyncLinkedUserOrg) return;
+
+    const userOrgPatch: Record<string, unknown> = {
+      companyCode: normalizedMember.companyCode,
+      areaCode: normalizedMember.areaCode,
+      departmentCode: normalizedMember.departmentCode,
+      unitCode: normalizedMember.unitCode || '',
+    };
+    setUsersList((prev) =>
+      prev.map((u) => (u.id === linkedUser.id ? { ...u, ...userOrgPatch } : u))
+    );
+    if (currentUser && currentUser.id === linkedUser.id) {
+      setCurrentUser((prev) => (prev ? { ...prev, ...userOrgPatch } : null));
+    }
+    void updateDoc(doc(db, 'users', linkedUser.id), userOrgPatch).catch((e) =>
+      console.warn('[Firestore] Lỗi đồng bộ đơn vị sang users:', e)
+    );
   };
   const handleDeleteMember = (id: string) => {
     setMembers((prev) => prev.filter((m) => m.id !== id));

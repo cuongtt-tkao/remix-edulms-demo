@@ -61,6 +61,7 @@ import {
   DEFAULT_EVENT_WEIGHTS,
   ROLE_DISPLAY_META,
   canExportExcel,
+  getRoleLevel,
 } from '../types/edulms';
 import { REACTION_CONFIG } from './GratitudeCheerPage';
 import { SPOTLIGHT_COVERS } from './HeroBanner';
@@ -562,7 +563,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     }
   };
 
-  const canEditOrgAffiliation = isAdminRole(currentUser.role);
+  const canEditOrgAffiliation = getRoleLevel(currentUser.role) >= 4;
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
