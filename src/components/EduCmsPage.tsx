@@ -1340,21 +1340,6 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
       {/* ===================================================================== */}
       {subTab !== 'TEMPLATES' && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
-          {/* Modernized 2-Part Top Banner */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 rounded-t-[15px] overflow-hidden border-b border-slate-200/80 dark:border-slate-800">
-            <div className="sm:col-span-5 bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2.5 flex items-center justify-center text-center border-b sm:border-b-0 sm:border-r border-slate-200/80 dark:border-slate-800">
-              <span className="text-[13px] sm:text-sm font-black tracking-wide text-amber-900 dark:text-amber-200 uppercase">
-                ĐIỂM DANH CMS
-              </span>
-            </div>
-            <div className="sm:col-span-7 bg-gradient-to-r from-sky-50 to-indigo-50/90 dark:from-sky-950/40 dark:to-indigo-950/45 px-3 py-2.5 flex items-center justify-center text-center">
-              <span className="text-[13px] sm:text-sm font-black tracking-wide text-indigo-900 dark:text-indigo-200 uppercase tabular-nums">
-                THÁNG {selectedMonthNum} - DÀNH CHO{' '}
-                {subTab === 'NGV' ? 'NTĐ' : 'TĐM - TĐ2'}
-              </span>
-            </div>
-          </div>
-
           {displayedProfiles.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-3">
               <p>
@@ -1376,7 +1361,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
             <>
               {/* MOBILE COMPACT 1-LINE TABLE (< md) — STICKY HEADER + NO HORIZONTAL SCROLL */}
               <div className="md:hidden">
-                <div className="sticky top-16 z-20 bg-white dark:bg-slate-900 shadow-xs border-b border-slate-200/80 dark:border-slate-800">
+                <div className="sticky top-16 z-20 bg-white dark:bg-slate-900 rounded-t-[15px] overflow-hidden shadow-xs border-b border-slate-200/80 dark:border-slate-800">
                   {/* Mobile Soft Summary Strip */}
                   <div className="bg-rose-50/95 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-2 py-1 flex items-center justify-between gap-1 text-[10px] font-extrabold tabular-nums">
                     <span className="whitespace-nowrap shrink-0">SL: {liveCounts.total}</span>
@@ -1651,12 +1636,12 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
               </div>
 
               {/* DESKTOP SPREADSHEET TABLE (>= md) — MODERN HARMONIZED SAAS PALETTE */}
-              <div className="hidden md:block overflow-x-auto xl:overflow-x-clip">
+              <div className="hidden md:block overflow-x-auto xl:overflow-x-clip rounded-t-[15px]">
                 <table className="w-full border-collapse text-xs">
                   <thead className="xl:sticky xl:top-16 xl:z-20 bg-white dark:bg-slate-900 shadow-2xs">
                     {/* Column Header Row */}
                     <tr className="text-center font-bold border-b border-slate-200/80 dark:border-slate-800">
-                      <th className="w-12 py-2.5 px-2 bg-slate-50/95 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-r border-slate-200/70 dark:border-slate-800">
+                      <th className="w-12 py-2.5 px-2 rounded-tl-[15px] bg-slate-50/95 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-r border-slate-200/70 dark:border-slate-800">
                         STT
                       </th>
                       <th className="min-w-[200px] py-2.5 px-3 text-left bg-slate-50/95 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-r border-slate-200/70 dark:border-slate-800">
@@ -1712,7 +1697,7 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                           )}
                         </div>
                       </th>
-                      <th className="w-32 py-2.5 px-2 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 font-extrabold">
+                      <th className="w-32 py-2.5 px-2 rounded-tr-[15px] bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 font-extrabold">
                         THĂM VIẾNG
                       </th>
                     </tr>
