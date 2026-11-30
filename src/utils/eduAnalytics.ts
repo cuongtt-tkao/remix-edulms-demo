@@ -8,7 +8,7 @@ import {
   EduWeeklyTopic,
   UserAccount,
 } from '../types/edulms';
-import { canViewEduRecord, normalizeOrgCode } from './rbac';
+import { canViewEduRecord, cleanRawAreaCode, normalizeOrgCode } from './rbac';
 
 export type EduRatingTier =
   | 'CHUA_CO'
@@ -97,8 +97,8 @@ export interface LmsManagementRow {
 export interface LmsLevelAnalyticsRow {
   level: EduTrack | 'TOTAL';
   label: string;
-  totalCount: number; // SL đầu người
-  stageSlotsCount: number; // SL * 12 (tổng 12 GĐ) hoặc SL (nếu lọc 1 GĐ)
+  totalCount: number; // SL đầu người trong LMS
+  stageSlotsCount: number; // Mẫu số tính % (= totalCount)
   participatedCount: number;
   participatedRate: number | null; // %
   participatedRating: EduRatingResult;
@@ -110,13 +110,13 @@ export interface LmsLevelAnalyticsRow {
 export interface LmsAreaAnalyticsRow {
   companyCode: string;
   areaCode: string;
-  totalCount: number;
-  stageSlotsCount: number;
+  totalCount: number; // SL đầu người trong LMS của KV
+  stageSlotsCount: number; // Mẫu số tính % (= totalCount)
   participatedCount: number;
-  participatedRate: number | null;
+  participatedRate: number | null; // %
   participatedRating: EduRatingResult;
   completedCount: number;
-  completedRate: number | null;
+  completedRate: number | null; // %
   completedRating: EduRatingResult;
 }
 
@@ -390,7 +390,7 @@ export function buildLmsManagementRows(params: {
     const activeStage = stageFilter !== 'ALL' ? stages[stageFilter] : null;
     const primary = activeStage?.assignment || sortedMatched[0];
     const participated = activeStage ? activeStage.participated : participatedStagesCount > 0;
-    const completed = activeStage ? activeStage.completed : completedStagesCount === 12;
+    const completed = activeStage ? activeStage.completed : completedStagesCount > 0;
 
     const note =
       activeStage?.assignment?.note?.trim() ||
@@ -520,36 +520,31 @@ function summarizeStageMetrics(
   completedRate: number | null;
 } {
   const totalCount = subset.length;
-  if (stageFilter === 'ALL') {
-    const stageSlotsCount = totalCount * 12;
-    const participatedCount = subset.reduce((sum, r) => sum + r.participatedStagesCount, 0);
-    const completedCount = subset.reduce((sum, r) => sum + r.completedStagesCount, 0);
-    return {
-      totalCount,
-      stageSlotsCount,
-      participatedCount,
-      completedCount,
-      participatedRate: calcRate(participatedCount, stageSlotsCount),
-      completedRate: calcRate(completedCount, stageSlotsCount),
-    };
-  }
 
-  const stageSlotsCount = totalCount;
-  const participatedCount = subset.filter((r) => Boolean(r.stages[stageFilter]?.participated)).length;
-  const completedCount = subset.filter((r) => Boolean(r.stages[stageFilter]?.completed)).length;
+  const participatedCount =
+    stageFilter === 'ALL'
+      ? subset.filter((r) => r.participatedStagesCount > 0).length
+      : subset.filter((r) => Boolean(r.stages[stageFilter]?.participated)).length;
+
+  const completedCount =
+    stageFilter === 'ALL'
+      ? subset.filter((r) => r.completedStagesCount > 0).length
+      : subset.filter((r) => Boolean(r.stages[stageFilter]?.completed)).length;
+
   return {
     totalCount,
-    stageSlotsCount,
+    stageSlotsCount: totalCount,
     participatedCount,
     completedCount,
-    participatedRate: calcRate(participatedCount, stageSlotsCount),
-    completedRate: calcRate(completedCount, stageSlotsCount),
+    participatedRate: calcRate(participatedCount, totalCount),
+    completedRate: calcRate(completedCount, totalCount),
   };
 }
 
 /**
  * Tính bảng Sheet 2: Phân tích theo 4 Level (TĐM, TĐ1, TĐ2, NGV) + Tổng cộng
- * Chấm 2 cột Đánh giá riêng cho Tham gia (%) và Hoàn thành (%) theo 12 Giai đoạn hoặc 1 GĐ đang lọc.
+ * Mẫu số là số người đang có mặt trong danh sách LMS theo phạm vi lọc.
+ * Khi xem Tất cả (1–12 GĐ): đếm theo đầu người (tham gia >= 1 GĐ, hoàn thành >= 1 GĐ).
  */
 export function buildLmsAnalyticsSummary(
   rows: LmsManagementRow[],
@@ -594,18 +589,24 @@ export function buildLmsAnalyticsSummary(
 }
 
 /**
- * Bảng phân tích bổ sung theo từng Khu vực (KV) trong phạm vi đang lọc.
+ * Bảng phân tích theo từng Khu vực (KV) trong phạm vi đang lọc.
+ * Mẫu số của mỗi KV là số người đang tham gia LMS thuộc KV đó.
  */
 export function buildLmsAreaAnalytics(
   rows: LmsManagementRow[],
   stageFilter: 'ALL' | LmsStageNumber = 'ALL'
 ): LmsAreaAnalyticsRow[] {
   const map = new Map<string, { companyCode: string; areaCode: string; items: LmsManagementRow[] }>();
+
   for (const r of rows) {
-    const comp = r.companyCode || '—';
-    const area = r.areaCode || '—';
+    const comp = (r.companyCode || '').trim() || '—';
+    const area = cleanRawAreaCode(r.areaCode) || '—';
     const key = `${normalizeOrgCode(comp)}|${normalizeOrgCode(area)}`;
-    const bucket = map.get(key) || { companyCode: comp, areaCode: area, items: [] };
+    const bucket = map.get(key) || {
+      companyCode: comp,
+      areaCode: area,
+      items: [],
+    };
     bucket.items.push(r);
     map.set(key, bucket);
   }

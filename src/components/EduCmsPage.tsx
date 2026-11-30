@@ -47,7 +47,7 @@ import {
   isAdminRole,
   normalizeOrgCode,
 } from '../utils/rbac';
-import { normalizeEduText } from '../utils/eduAnalytics';
+import { formatEduPercent, normalizeEduText } from '../utils/eduAnalytics';
 
 interface EduCmsPageProps {
   currentUser: UserAccount | null;
@@ -723,11 +723,17 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
       if (st?.c2) c2Count += 1;
       if (st?.visit) visitCount += 1;
     });
+    const total = displayedProfiles.length;
+    const calcPct = (n: number): number | null =>
+      total > 0 ? Math.round((n / total) * 1000) / 10 : null;
     return {
-      total: displayedProfiles.length,
+      total,
       c1: c1Count,
       c2: c2Count,
       visit: visitCount,
+      c1Rate: calcPct(c1Count),
+      c2Rate: calcPct(c2Count),
+      visitRate: calcPct(visitCount),
     };
   }, [displayedProfiles, rowAttendanceMap]);
 
@@ -1372,12 +1378,18 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
               <div className="md:hidden">
                 <div className="sticky top-16 z-20 bg-white dark:bg-slate-900 shadow-xs border-b border-slate-200/80 dark:border-slate-800">
                   {/* Mobile Soft Summary Strip */}
-                  <div className="bg-rose-50/95 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-2.5 py-1 flex items-center justify-between text-[11px] font-extrabold tabular-nums">
-                    <span>SL: {liveCounts.total}</span>
-                    <div className="flex items-center gap-2.5">
-                      <span>CĐ1: {liveCounts.c1}</span>
-                      <span>CĐ2: {liveCounts.c2}</span>
-                      <span>Thăm: {liveCounts.visit}</span>
+                  <div className="bg-rose-50/95 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-b border-rose-200/70 dark:border-rose-900/60 px-2 py-1 flex items-center justify-between gap-1 text-[10px] font-extrabold tabular-nums">
+                    <span className="whitespace-nowrap shrink-0">SL: {liveCounts.total}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="whitespace-nowrap">
+                        CĐ1: {liveCounts.c1} ({formatEduPercent(liveCounts.c1Rate)})
+                      </span>
+                      <span className="whitespace-nowrap">
+                        CĐ2: {liveCounts.c2} ({formatEduPercent(liveCounts.c2Rate)})
+                      </span>
+                      <span className="whitespace-nowrap">
+                        Thăm: {liveCounts.visit} ({formatEduPercent(liveCounts.visitRate)})
+                      </span>
                     </div>
                   </div>
 
@@ -1715,14 +1727,14 @@ export const EduCmsPage: React.FC<EduCmsPageProps> = ({
                       </th>
                       <th className="py-1.5 px-2 border-r border-rose-200/60 dark:border-rose-900/50" />
                       <th className="py-1.5 px-2 border-r border-rose-200/60 dark:border-rose-900/50" />
-                      <th className="py-1.5 px-2 text-center text-emerald-700 dark:text-emerald-300 border-r border-rose-200/60 dark:border-rose-900/50">
-                        {liveCounts.c1}
+                      <th className="py-1.5 px-2 text-center text-emerald-700 dark:text-emerald-300 border-r border-rose-200/60 dark:border-rose-900/50 whitespace-nowrap">
+                        {liveCounts.c1}/{liveCounts.total} ({formatEduPercent(liveCounts.c1Rate)})
                       </th>
-                      <th className="py-1.5 px-2 text-center text-emerald-700 dark:text-emerald-300 border-r border-rose-200/60 dark:border-rose-900/50">
-                        {liveCounts.c2}
+                      <th className="py-1.5 px-2 text-center text-emerald-700 dark:text-emerald-300 border-r border-rose-200/60 dark:border-rose-900/50 whitespace-nowrap">
+                        {liveCounts.c2}/{liveCounts.total} ({formatEduPercent(liveCounts.c2Rate)})
                       </th>
-                      <th className="py-1.5 px-2 text-center text-blue-700 dark:text-blue-300">
-                        {liveCounts.visit}
+                      <th className="py-1.5 px-2 text-center text-blue-700 dark:text-blue-300 whitespace-nowrap">
+                        {liveCounts.visit}/{liveCounts.total} ({formatEduPercent(liveCounts.visitRate)})
                       </th>
                     </tr>
                   </thead>

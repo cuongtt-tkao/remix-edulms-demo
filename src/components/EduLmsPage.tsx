@@ -363,6 +363,8 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
     return analyticsSummary.levelRows.filter((r) => r.level === levelFilter);
   }, [analyticsSummary.levelRows, levelFilter]);
 
+  const sheet1SummaryRow = analyticsSummary.totalRow;
+
   const areaAnalyticsRows = useMemo(
     () => buildLmsAreaAnalytics(managementRows, sheetStageFilter),
     [managementRows, sheetStageFilter]
@@ -1390,20 +1392,20 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                     <div className="grid grid-cols-2 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold tabular-nums">
                       <div className="bg-blue-50/95 dark:bg-blue-950/60 px-2 py-1.5 text-center border-r border-slate-200/70 dark:border-slate-800">
                         <span className="text-blue-800 dark:text-blue-200">
-                          Tham gia: {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                          Tham gia: {formatEduPercent(sheet1SummaryRow.participatedRate)}
                         </span>{' '}
                         <span className="text-[10px] font-semibold text-blue-600/90 dark:text-blue-300/85">
-                          ({analyticsSummary.totalRow.participatedCount}/
-                          {analyticsSummary.totalRow.stageSlotsCount})
+                          ({sheet1SummaryRow.participatedCount}/
+                          {sheet1SummaryRow.stageSlotsCount})
                         </span>
                       </div>
                       <div className="bg-emerald-50/95 dark:bg-emerald-950/60 px-2 py-1.5 text-center">
                         <span className="text-emerald-800 dark:text-emerald-200">
-                          Hoàn thành: {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                          Hoàn thành: {formatEduPercent(sheet1SummaryRow.completedRate)}
                         </span>{' '}
                         <span className="text-[10px] font-semibold text-emerald-600/90 dark:text-emerald-300/85">
-                          ({analyticsSummary.totalRow.completedCount}/
-                          {analyticsSummary.totalRow.stageSlotsCount})
+                          ({sheet1SummaryRow.completedCount}/
+                          {sheet1SummaryRow.stageSlotsCount})
                         </span>
                       </div>
                     </div>
@@ -1714,7 +1716,7 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                               BẢNG THEO DÕI TIẾN ĐỘ LMS
                             </span>
                             <span className="font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                              {analyticsSummary.totalRow.totalCount} nhân sự ·{' '}
+                              {managementRows.length} nhân sự ·{' '}
                               {sheetStageFilter === 'ALL'
                                 ? '12 Giai đoạn'
                                 : getLmsStageWeekLabel(sheetStageFilter)}
@@ -1723,7 +1725,7 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                         </th>
                         <th className="bg-blue-50/90 dark:bg-blue-950/45 py-2 px-3 text-center border-b border-r border-blue-200/70 dark:border-blue-900/60 tabular-nums">
                           <div className="text-[13px] font-black text-blue-800 dark:text-blue-200 leading-tight">
-                            Tiến độ: {formatEduPercent(analyticsSummary.totalRow.participatedRate)}
+                            Tiến độ: {formatEduPercent(sheet1SummaryRow.participatedRate)}
                           </div>
                           <div className="mt-1 flex items-center justify-center gap-2">
                             <div className="w-16 h-1 rounded-full bg-blue-200/80 dark:bg-blue-900/70 overflow-hidden">
@@ -1732,20 +1734,20 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                 style={{
                                   width: `${Math.min(
                                     100,
-                                    analyticsSummary.totalRow.participatedRate ?? 0
+                                    sheet1SummaryRow.participatedRate ?? 0
                                   )}%`,
                                 }}
                               />
                             </div>
                             <span className="text-[10px] font-semibold text-blue-700/85 dark:text-blue-300/85">
-                              {analyticsSummary.totalRow.participatedCount}/
-                              {analyticsSummary.totalRow.stageSlotsCount}
+                              {sheet1SummaryRow.participatedCount}/
+                              {sheet1SummaryRow.stageSlotsCount}
                             </span>
                           </div>
                         </th>
                         <th className="bg-emerald-50/90 dark:bg-emerald-950/45 py-2 px-3 text-center border-b border-emerald-200/70 dark:border-emerald-900/60 tabular-nums">
                           <div className="text-[13px] font-black text-emerald-800 dark:text-emerald-200 leading-tight">
-                            Tiến độ: {formatEduPercent(analyticsSummary.totalRow.completedRate)}
+                            Tiến độ: {formatEduPercent(sheet1SummaryRow.completedRate)}
                           </div>
                           <div className="mt-1 flex items-center justify-center gap-2">
                             <div className="w-16 h-1 rounded-full bg-emerald-200/80 dark:bg-emerald-900/70 overflow-hidden">
@@ -1754,14 +1756,14 @@ export const EduLmsPage: React.FC<EduLmsPageProps> = ({
                                 style={{
                                   width: `${Math.min(
                                     100,
-                                    analyticsSummary.totalRow.completedRate ?? 0
+                                    sheet1SummaryRow.completedRate ?? 0
                                   )}%`,
                                 }}
                               />
                             </div>
                             <span className="text-[10px] font-semibold text-emerald-700/85 dark:text-emerald-300/85">
-                              {analyticsSummary.totalRow.completedCount}/
-                              {analyticsSummary.totalRow.stageSlotsCount}
+                              {sheet1SummaryRow.completedCount}/
+                              {sheet1SummaryRow.stageSlotsCount}
                             </span>
                           </div>
                         </th>
