@@ -10,7 +10,6 @@ import {
   Lock,
   ShieldCheck,
   Briefcase,
-  MessageSquareText,
   Sparkles,
   Clock,
   PauseCircle,
@@ -973,7 +972,7 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
           {filteredDisciples.map((d) => {
             const isOwner = d.ownerUid === currentUser.id;
             const canFullEdit = isOwner || isAdmin;
@@ -989,14 +988,14 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
             const canAssignHere = isHotlineCoordinator;
             const ageText =
               d.ageMode === 'EXACT' && d.exactAge
-                ? `${d.exactAge} tuổi`
-                : `Nhóm ${d.ageRange}`;
+                ? `${d.exactAge}t`
+                : d.ageRange;
             const compName = companies.find((c) => c.code === d.companyCode)?.code || d.companyCode;
 
             return (
               <article
                 key={d.id}
-                className={`bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border transition flex flex-col justify-between gap-2.5 ${
+                className={`bg-white dark:bg-slate-900 rounded-2xl p-2.5 sm:p-3.5 border transition flex flex-col justify-between gap-2 ${
                   isUrgentOpen
                     ? 'border-rose-400 dark:border-rose-600/80 ring-1 ring-rose-300/60 dark:ring-rose-700/40 bg-rose-50/20 dark:bg-rose-950/15'
                     : isUrgentAssigned
@@ -1006,68 +1005,21 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                     : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="space-y-2">
-                  {/* Urgent Hotline or Assigned Banner */}
-                  {isUrgentOpen && (
-                    <div className="p-2 rounded-xl bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/60 dark:to-amber-950/40 border border-rose-200 dark:border-rose-800/70 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black text-rose-700 dark:text-rose-300">
-                          <Flame className="w-3.5 h-3.5 shrink-0 animate-pulse" />
-                          <span>CẦN CHIA SẺ GẤP</span>
-                        </span>
-                        {d.urgentRequestedAt && (
-                          <span className="text-[10px] font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">
-                            {formatShortTime(d.urgentRequestedAt)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
-                        <span className="font-semibold text-rose-800 dark:text-rose-200">
-                          Nhờ bởi {d.urgentRequestedBy || d.ownerName}:
-                        </span>{' '}
-                        {d.urgentNote ? (
-                          <span>{d.urgentNote}</span>
-                        ) : (
-                          <span className="italic text-slate-500 dark:text-slate-400">
-                            Cần GRU / NQL xem tiến độ &amp; bố trí người chia sẻ
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {isUrgentAssigned && (
-                    <div className="p-2 rounded-xl bg-sky-50/90 dark:bg-sky-950/45 border border-sky-200 dark:border-sky-800/70 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black text-sky-800 dark:text-sky-200 truncate">
-                          <UserCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                          <span className="truncate">Đã bố trí: {d.assignedSharerName}</span>
-                        </span>
-                        {d.assignedAt && (
-                          <span className="text-[10px] font-mono font-semibold text-sky-700 dark:text-sky-300 shrink-0 tabular-nums">
-                            {formatShortTime(d.assignedAt)}
-                          </span>
-                        )}
-                      </div>
-                      {(d.coordinatorNote || d.assignedBy) && (
-                        <div className="text-[11px] text-sky-900/85 dark:text-sky-100/90 leading-snug">
-                          {d.coordinatorNote && <span>{d.coordinatorNote}</span>}
-                          {d.assignedBy && (
-                            <span className="text-[10px] text-sky-700 dark:text-sky-300 block mt-0.5">
-                              Bố trí bởi: {d.assignedBy}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Card Title & Unboxed Metadata */}
+                <div className="space-y-1.5">
+                  {/* Top Header Row: Title/Meta Left + Prominent Top-Right Hotline CTA */}
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-extrabold text-base text-slate-900 dark:text-white truncate">
-                        {d.nickname}
-                      </h3>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 dark:text-white truncate">
+                          {d.nickname}
+                        </h3>
+                        {d.isStopped && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-[10px] font-bold text-rose-700 dark:text-rose-300 shrink-0">
+                            <PauseCircle className="w-3 h-3" />
+                            <span>Dừng</span>
+                          </span>
+                        )}
+                      </div>
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
                           {ageText}
@@ -1075,8 +1027,8 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                         {d.job && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 truncate max-w-[160px]">
-                              <Briefcase className="w-3 h-3 shrink-0" />
+                            <span className="inline-flex items-center gap-0.5 truncate max-w-[130px] sm:max-w-[160px]">
+                              <Briefcase className="w-2.5 h-2.5 shrink-0" />
                               {d.job}
                             </span>
                           </>
@@ -1084,95 +1036,23 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                         {!isOwner && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-blue-700 dark:text-blue-400 font-semibold">
-                              {compName} / KV {d.areaCode} ({d.ownerName})
+                            <span className="text-blue-700 dark:text-blue-400 font-semibold truncate">
+                              {compName}/KV {d.areaCode} ({d.ownerName})
                             </span>
                           </>
                         )}
                       </div>
                     </div>
 
-                    {d.isStopped && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
-                        <PauseCircle className="w-3.5 h-3.5" />
-                        <span>Dừng</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Đặc điểm */}
-                  {d.traits && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">
-                        Đặc điểm:{' '}
-                      </span>
-                      {d.traits}
-                    </p>
-                  )}
-
-                  {/* 9-Step Progress Strip (Compact Visual Overview) */}
-                  <div className="grid grid-cols-5 sm:grid-cols-9 gap-1 pt-0.5">
-                    {DISCIPLE_PROGRESS_STEPS.map((st) => {
-                      const active = (d.progress || []).includes(st.key);
-                      const isStopBtn = st.isStop;
-                      return (
-                        <div
-                          key={st.key}
-                          className={`text-center py-1 px-1 rounded-lg text-[10px] font-bold border truncate ${
-                            active
-                              ? isStopBtn
-                                ? 'bg-rose-600 text-white border-rose-600'
-                                : 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-slate-50 dark:bg-slate-800/70 text-slate-400 dark:text-slate-500 border-slate-200/70 dark:border-slate-700/60'
-                          }`}
-                        >
-                          {st.label}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Ghi chú tình trạng */}
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1">
-                        <MessageSquareText className="w-3 h-3" />
-                        Ghi chú tình trạng
-                      </span>
-                      {d.updatedAt && (
-                        <span className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums">
-                          <Clock className="w-2.5 h-2.5" />
-                          {formatShortTime(d.updatedAt)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
-                      {d.statusNote ? (
-                        d.statusNote
-                      ) : (
-                        <span className="italic text-slate-400">Chưa có ghi chú tình trạng</span>
-                      )}
-                    </p>
-                    {d.updatedBy && d.updatedBy !== d.ownerName && (
-                      <div className="text-[10px] text-blue-700 dark:text-blue-400 font-medium">
-                        Cập nhật hỗ trợ bởi: {d.updatedBy}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Card Actions */}
-                <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  {/* Hotline Action Row */}
-                  {(canRequestUrgent || canAssignHere) && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Top-Right Prominent Hotline Button / Status Actions */}
+                    <div className="flex items-center gap-1 shrink-0">
                       {!isUrgentOpen && !isUrgentAssigned && canRequestUrgent && !d.isStopped && (
                         <button
                           type="button"
                           onClick={() => openUrgentRequestModal(d)}
-                          className="flex-1 py-1.5 px-2.5 min-h-[36px] rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-700 hover:to-amber-600 text-white text-[11px] font-extrabold shadow-xs transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
                         >
-                          <Flame className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <Flame className="w-3 h-3 shrink-0" />
                           <span>Cần chia sẻ gấp</span>
                         </button>
                       )}
@@ -1181,11 +1061,18 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                         <button
                           type="button"
                           onClick={() => openAssignSharerModal(d)}
-                          className="flex-1 py-1.5 px-3 min-h-[38px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shadow-xs transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
                         >
-                          <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                          <span>Bố trí chia sẻ</span>
+                          <UserCheck className="w-3 h-3 shrink-0" />
+                          <span>Bố trí</span>
                         </button>
+                      )}
+
+                      {isUrgentOpen && !canAssignHere && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-[10px] font-black whitespace-nowrap">
+                          <Flame className="w-3 h-3 animate-pulse shrink-0" />
+                          <span>Đang báo gấp</span>
+                        </span>
                       )}
 
                       {isUrgentOpen && canRequestUrgent && (
@@ -1193,9 +1080,10 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                           type="button"
                           disabled={busyUrgentId === d.id}
                           onClick={() => handleResolveOrCancelUrgent(d, 'CANCEL')}
-                          className="py-1.5 px-2.5 min-h-[36px] rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                          title="Tắt cảnh báo Cần chia sẻ gấp"
+                          className="px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
                         >
-                          {busyUrgentId === d.id ? '...' : 'Tắt gấp'}
+                          {busyUrgentId === d.id ? '...' : 'Tắt'}
                         </button>
                       )}
 
@@ -1203,10 +1091,9 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                         <button
                           type="button"
                           onClick={() => openAssignSharerModal(d)}
-                          className="flex-1 py-1.5 px-2.5 min-h-[36px] rounded-xl bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="px-2 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
                         >
-                          <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                          <span>Đổi người</span>
+                          Đổi
                         </button>
                       )}
 
@@ -1215,25 +1102,131 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                           type="button"
                           disabled={busyUrgentId === d.id}
                           onClick={() => handleResolveOrCancelUrgent(d, 'RESOLVE')}
-                          className="flex-1 py-1.5 px-2.5 min-h-[36px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                          className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-xs transition flex items-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                          <span>{busyUrgentId === d.id ? 'Đang lưu...' : 'Hoàn tất'}</span>
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                          <span>{busyUrgentId === d.id ? '...' : 'Hoàn tất'}</span>
                         </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Compact Urgent Hotline or Assigned Strip */}
+                  {isUrgentOpen && (
+                    <div className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/60 dark:to-amber-950/40 border border-rose-200 dark:border-rose-800/70 text-[11px] leading-snug">
+                      <span className="font-extrabold text-rose-700 dark:text-rose-300">
+                        🔥 Cần chia sẻ gấp
+                      </span>
+                      <span className="text-slate-600 dark:text-slate-300">
+                        {' '}· {d.urgentRequestedBy || d.ownerName}
+                        {d.urgentRequestedAt ? ` (${formatShortTime(d.urgentRequestedAt)})` : ''}
+                      </span>
+                      {d.urgentNote && (
+                        <div className="text-slate-800 dark:text-slate-100 font-medium mt-0.5 line-clamp-2">
+                          {d.urgentNote}
+                        </div>
                       )}
                     </div>
                   )}
 
-                  {/* Standard Edit / Delete Row */}
-                  <div className="flex items-center justify-between gap-2">
+                  {isUrgentAssigned && (
+                    <div className="px-2.5 py-1.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/45 border border-sky-200 dark:border-sky-800/70 text-[11px] leading-snug">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 font-extrabold text-sky-800 dark:text-sky-200 truncate">
+                          <UserCheck className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span className="truncate">Đã bố trí: {d.assignedSharerName}</span>
+                        </span>
+                        {d.assignedAt && (
+                          <span className="text-[10px] font-mono text-sky-700 dark:text-sky-300 shrink-0 tabular-nums">
+                            {formatShortTime(d.assignedAt)}
+                          </span>
+                        )}
+                      </div>
+                      {d.coordinatorNote && (
+                        <div className="text-sky-900/90 dark:text-sky-100/90 mt-0.5 line-clamp-2">
+                          {d.coordinatorNote}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 9-Step Progress Strip (1 Single Compact Row) */}
+                  <div className="grid grid-cols-9 gap-0.5 pt-0.5">
+                    {DISCIPLE_PROGRESS_STEPS.map((st) => {
+                      const active = (d.progress || []).includes(st.key);
+                      const isStopBtn = st.isStop;
+                      return (
+                        <div
+                          key={st.key}
+                          className={`text-center py-0.5 px-0.5 rounded-md text-[9px] sm:text-[10px] font-bold border truncate leading-tight ${
+                            active
+                              ? isStopBtn
+                                ? 'bg-rose-600 text-white border-rose-600'
+                                : 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-slate-50 dark:bg-slate-800/70 text-slate-400 dark:text-slate-500 border-slate-200/70 dark:border-slate-700/60'
+                          }`}
+                        >
+                          {st.key === 'Ăn Cơm' ? (
+                            <>
+                              <span className="sm:hidden">Cơm</span>
+                              <span className="hidden sm:inline">Ăn Cơm</span>
+                            </>
+                          ) : (
+                            st.label
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Đặc điểm (gọn 1-2 dòng, chỉ hiện nếu có) */}
+                  {d.traits && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug line-clamp-2">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        Đặc điểm:{' '}
+                      </span>
+                      {d.traits}
+                    </p>
+                  )}
+
+                  {/* Ghi chú tình trạng (chỉ hiện khi có nội dung để tránh chiếm chỗ trống) */}
+                  {d.statusNote && (
+                    <div className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-[11px] leading-snug">
+                      <p className="text-slate-700 dark:text-slate-200 line-clamp-2 break-words">
+                        <span className="font-semibold text-slate-500 dark:text-slate-400">
+                          Ghi chú:{' '}
+                        </span>
+                        {d.statusNote}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact Single-Line Card Footer */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                  <div className="min-w-0 flex items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                    {d.updatedAt && (
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums shrink-0">
+                        <Clock className="w-2.5 h-2.5" />
+                        {formatShortTime(d.updatedAt)}
+                      </span>
+                    )}
+                    {d.updatedBy && d.updatedBy !== d.ownerName && (
+                      <span className="text-blue-600 dark:text-blue-400 font-medium truncate">
+                        · {d.updatedBy}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
                     {canQuickNote && (
                       <button
                         type="button"
                         onClick={() => openEditModal(d, canFullEdit ? 'FULL' : 'SUPERVISOR_NOTE')}
-                        className="flex-1 py-2 px-3 min-h-[38px] rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="px-2.5 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>{canFullEdit ? 'Cập nhật MĐ' : 'Sửa tiến độ / ghi chú'}</span>
+                        <Pencil className="w-3 h-3 shrink-0" />
+                        <span>{canFullEdit ? 'Cập nhật' : 'Ghi chú'}</span>
                       </button>
                     )}
 
@@ -1242,9 +1235,9 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                         type="button"
                         onClick={() => setDeleteCandidate(d)}
                         aria-label={`Xóa ${d.nickname}`}
-                        className="p-2 min-w-[38px] min-h-[38px] rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 transition flex items-center justify-center cursor-pointer"
+                        className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 transition inline-flex items-center justify-center cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
