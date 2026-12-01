@@ -56,7 +56,8 @@ export function playRegistrationChime(): void {
 export function showBrowserRegistrationNotification(
   title: string,
   body: string,
-  onClick?: () => void
+  onClick?: () => void,
+  tag = 'hanhthucluc-pending-registration'
 ): void {
   if (typeof window === 'undefined' || typeof Notification === 'undefined') return;
   if (Notification.permission !== 'granted') return;
@@ -64,7 +65,7 @@ export function showBrowserRegistrationNotification(
   try {
     const notif = new Notification(title, {
       body,
-      tag: 'hanhthucluc-pending-registration',
+      tag,
     });
     if (onClick) {
       notif.onclick = () => {

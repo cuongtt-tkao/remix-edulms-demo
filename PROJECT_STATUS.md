@@ -84,7 +84,7 @@ Cụm Sion (OrgCluster)
 - **Đề mục đang chờ nội dung:** `Học viện Elohim` (`EDU_ELOHIM_ACADEMY`) và `Trường học NGV nam, nữ` (`EDU_NGV_SCHOOL`) trong menu Giáo dục — hiện là trang placeholder chờ bổ sung chương trình.
 
 ### 3.5. Sổ tay MĐ, Lịch làm việc & Kế hoạch cá nhân
-- **Sổ tay MĐ (`DISCIPLES`):** Theo dõi hành trình từng MĐ (biệt danh, độ tuổi, nghề nghiệp, đặc điểm, 9 bước tiến trình `KN → WS / Dừng`) theo quyền sở hữu & giám sát — `src/components/DisciplesPage.tsx`.
+- **Sổ tay MĐ (`DISCIPLES`):** Theo dõi hành trình từng MĐ (biệt danh, độ tuổi, nghề nghiệp, đặc điểm, 9 bước tiến trình `KN → WS / Dừng`) theo quyền sở hữu & giám sát — `src/components/DisciplesPage.tsx`. Hỗ trợ **Đường dây nóng "Cần chia sẻ gấp"**: chủ sở hữu & Cấp 2–3 (`UNI_LEADER`, `AREA_LEADER`) bấm báo gấp; tự động nổ cảnh báo real-time (Banner, Chuông Header, Badge Menu, Âm báo & Browser Notification) **riêng cho GRU (`AREA_LEADER`) & TS/NQ (`SION_LEADER`) thuộc Sion/KV đó** (không báo lên QL Cụm / Admin). Khi GRU/TS/NQ bấm **Bố trí chia sẻ** (`ASSIGNED`), tự tắt khỏi bộ đếm cảnh báo đỏ và giữ thẻ trạng thái `"Đã bố trí: [Tên]"` tới khi bấm **Hoàn tất** (`RESOLVED`).
 - **Lịch làm việc tuần (`WORK_SCHEDULE`):** Bảng ma trận CN–T7 (3 buổi Sáng/Chiều/Tối + lịch WS), xem lịch của cấp dưới theo RBAC, xuất Excel — `src/components/WorkSchedulePage.tsx`, `src/utils/workScheduleExporter.ts`.
 - **Kế hoạch cá nhân riêng tư:** Gắn trong Hồ sơ cá nhân (`PROFILE`) — `src/components/PersonalPlannerSection.tsx`.
 
@@ -136,6 +136,11 @@ Cụm Sion (OrgCluster)
    - Thêm hàm `dedupePendingUsersByEmail` gộp các hồ sơ `PENDING` theo Gmail chuẩn hóa (ưu tiên giữ 1 hồ sơ đầy đủ Sion/KV/PIN và mới nhất).
    - Chống nổ thông báo/âm báo/badge trùng lặp trong `App.tsx`, `AdminPanel.tsx`, `RoleManagementTab.tsx`.
    - Khi duyệt (`handleApproveUser`), từ chối (`handleRejectUser`) hoặc gán quyền trước (`handlePreAssignRole`): tự động **xóa** bản ghi `PENDING` trùng Gmail còn lại (nếu người thao tác là `SUPER_ADMIN`) hoặc **ẩn sang `REJECTED`** + vô hiệu hóa `members` tương ứng (nếu người thao tác là `ADMIN`, khớp rule chỉ `SUPER_ADMIN` được delete `users`).
+3. **Đường dây nóng MĐ "Cần chia sẻ gấp" & Bố trí người chia sẻ (`firebase-blueprint.json`, `firestore.rules`, `edulms.ts`, `DisciplesPage.tsx`, `Navbar.tsx`, `App.tsx`, `registrationAlert.ts`):**
+   - Thêm trạng thái hotline lên `disciples/{discipleId}` (`urgentShare`, `urgentStatus: OPEN | ASSIGNED | RESOLVED`, `urgentNote`, `urgentRequestedAt`, `urgentRequestedBy`, `assignedSharerName`, `assignedBy`, `assignedAt`, `coordinatorNote`) kèm validation & RBAC trong `firestore.rules` (đã deploy).
+   - Cho phép chủ sở hữu MĐ và Cấp 2–3 (`UNI_LEADER`, `AREA_LEADER`) trong phạm vi bấm **Cần chia sẻ gấp** kèm gợi ý nhu cầu nhanh.
+   - Cảnh báo real-time (Banner, Chuông Header, Badge Sidebar/BottomNav, Âm báo, Browser Notification) **chỉ gửi cho GRU (`AREA_LEADER`) & TS/NQ (`SION_LEADER`) thuộc Sion/KV tương ứng**, không làm phiền QL Cụm (`MANAGER`) hay Admin toàn hệ thống.
+   - Khi GRU / TS, NQ xem đặc điểm + tiến độ + ghi chú và bấm **Bố trí chia sẻ** (`ASSIGNED`), MĐ tự động thoát khỏi bộ đếm cảnh báo đỏ và hiển thị thẻ `"Đã bố trí: [Tên]"` cho tới khi bấm **Hoàn tất** (`RESOLVED`).
 
 ### Đợt cập nhật trước đó (Edu LMS & CMS + Responsive Mobile)
 3. **Tái cấu trúc LMS & CMS (`EduLmsPage.tsx`, `EduCmsPage.tsx`, `edulms.ts`):**

@@ -721,6 +721,8 @@ export function mapAgeToRange(age: number): DiscipleAgeRange {
   return '>45';
 }
 
+export type DiscipleUrgentStatus = 'OPEN' | 'ASSIGNED' | 'RESOLVED';
+
 export interface DiscipleRecord {
   id: string;
   ownerUid: string;
@@ -738,6 +740,15 @@ export interface DiscipleRecord {
   progress: DiscipleProgressStep[];
   isStopped: boolean;
   statusNote: string;
+  urgentShare?: boolean;
+  urgentStatus?: DiscipleUrgentStatus;
+  urgentNote?: string;
+  urgentRequestedAt?: string;
+  urgentRequestedBy?: string;
+  assignedSharerName?: string;
+  assignedBy?: string;
+  assignedAt?: string;
+  coordinatorNote?: string;
   createdAt: string;
   updatedAt: string;
   updatedBy?: string;

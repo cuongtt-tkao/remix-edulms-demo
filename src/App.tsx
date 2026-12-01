@@ -45,6 +45,7 @@ import {
   DiscipleProgressStep,
   DiscipleAgeMode,
   DiscipleAgeRange,
+  DiscipleUrgentStatus,
   SystemScoringConfig,
   SystemAppearanceConfig,
   DEFAULT_APPEARANCE_CONFIG,
@@ -179,7 +180,7 @@ const RulesModal = lazy(() =>
 const GratitudeCheerPage = lazy(() =>
   import('./components/GratitudeCheerPage').then((m) => ({ default: m.GratitudeCheerPage }))
 );
-import { Shield, Lock, ArrowRight, Calendar, Award, Users, Sliders, Bell, X, AlertTriangle, Landmark, School } from 'lucide-react';
+import { Shield, Lock, ArrowRight, Calendar, Award, Users, Sliders, Bell, X, AlertTriangle, Landmark, School, Flame } from 'lucide-react';
 import {
   auth,
   db,
@@ -262,6 +263,7 @@ export default function App() {
   const welcomedUidRef = useRef<string | null>(null);
   const prevAuthUidRef = useRef<string | null>(null);
   const seenPendingUidsRef = useRef<Set<string> | null>(null);
+  const seenUrgentDisciplesRef = useRef<Set<string> | null>(null);
   const signedIn = !!firebaseUser;
 
   const currentEmailLower = (firebaseUser?.email || currentUser?.email || '').trim().toLowerCase();
@@ -1056,8 +1058,14 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('ENTRY');
   const [adminNavTab, setAdminNavTab] = useState<AdminSectionId>('SCORING');
   const [adminNavTrigger, setAdminNavTrigger] = useState<number>(0);
+  const [disciplesUrgentNavTrigger, setDisciplesUrgentNavTrigger] = useState<number>(0);
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState<boolean>(true);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
+
+  const handleNavigateUrgentDisciples = useCallback(() => {
+    setDisciplesUrgentNavTrigger((n) => n + 1);
+    setActiveTab('DISCIPLES');
+  }, []);
 
   // Timers & Refresh
   const [lastUpdated, setLastUpdated] = useState<string>(() => {
@@ -1976,6 +1984,85 @@ export default function App() {
     showNotification,
   ]);
 
+  // Đường dây nóng "Cần chia sẻ gấp" — CHỈ báo cho GRU (Cấp 3) và TS, NQ (Cấp 4) thuộc Sion/KV đó (không báo cho QL Cụm / Admin)
+  const isUrgentHotlineLeader =
+    effectiveCurrentUser?.role === 'AREA_LEADER' ||
+    effectiveCurrentUser?.role === 'SION_LEADER';
+
+  const urgentHotlineDisciples = useMemo(() => {
+    if (!isUrgentHotlineLeader) return [];
+    return disciples
+      .filter((d) => Boolean(d.urgentShare && (!d.urgentStatus || d.urgentStatus === 'OPEN')))
+      .sort((a, b) =>
+        (b.urgentRequestedAt || b.updatedAt || '').localeCompare(
+          a.urgentRequestedAt || a.updatedAt || ''
+        )
+      );
+  }, [isUrgentHotlineLeader, disciples]);
+
+  const [dismissedUrgentSignature, setDismissedUrgentSignature] = useState<string>('');
+  const urgentHotlineSignature = useMemo(
+    () =>
+      urgentHotlineDisciples
+        .map((d) => `${d.id}:${d.urgentRequestedAt || ''}`)
+        .sort()
+        .join(','),
+    [urgentHotlineDisciples]
+  );
+
+  useEffect(() => {
+    if (!dataUnlocked || !firebaseUser?.uid || !isUrgentHotlineLeader) {
+      seenUrgentDisciplesRef.current = null;
+      return;
+    }
+    if (disciplesLoading) return;
+
+    const urgentKey = (d: DiscipleRecord) => `${d.id}:${d.urgentRequestedAt || ''}`;
+    const currentSet = new Set(urgentHotlineDisciples.map(urgentKey));
+
+    if (seenUrgentDisciplesRef.current === null) {
+      seenUrgentDisciplesRef.current = currentSet;
+      if (urgentHotlineDisciples.length > 0) {
+        const first = urgentHotlineDisciples[0];
+        const extra =
+          urgentHotlineDisciples.length > 1 ? ` (+${urgentHotlineDisciples.length - 1} khác)` : '';
+        showNotification(
+          `Đường dây nóng: ${urgentHotlineDisciples.length} MĐ cần chia sẻ gấp — ${first.nickname} (${first.companyCode} · KV ${first.areaCode})${extra}`,
+          7000
+        );
+        playRegistrationChime();
+      }
+      return;
+    }
+
+    const newlyArrived = urgentHotlineDisciples.filter(
+      (d) => !seenUrgentDisciplesRef.current!.has(urgentKey(d))
+    );
+    seenUrgentDisciplesRef.current = currentSet;
+
+    if (newlyArrived.length > 0) {
+      const first = newlyArrived[0];
+      const extra = newlyArrived.length > 1 ? ` (+${newlyArrived.length - 1} khác)` : '';
+      const msg = `MĐ cần chia sẻ gấp: ${first.nickname} (${first.companyCode} · KV ${first.areaCode}) — nhờ bởi ${first.urgentRequestedBy || first.ownerName}${extra}`;
+      showNotification(msg, 8000);
+      playRegistrationChime();
+      showBrowserRegistrationNotification(
+        'Hành Thực Lục — Đường dây nóng MĐ',
+        msg,
+        handleNavigateUrgentDisciples,
+        'hanhthucluc-urgent-disciple'
+      );
+    }
+  }, [
+    dataUnlocked,
+    firebaseUser?.uid,
+    isUrgentHotlineLeader,
+    disciplesLoading,
+    urgentHotlineDisciples,
+    showNotification,
+    handleNavigateUrgentDisciples,
+  ]);
+
   // ---------- Lịch làm việc tuần (work_schedules) - Truy vấn theo cấp bậc (7 cấp) ----------
   const [workSchedules, setWorkSchedules] = useState<WorkScheduleRecord[]>([]);
   const [workSchedulesLoading, setWorkSchedulesLoading] = useState<boolean>(false);
@@ -2857,6 +2944,74 @@ export default function App() {
         updatedBy: effectiveCurrentUser.fullName.slice(0, 100),
       })
     );
+    try {
+      await updateDoc(doc(db, 'disciples', disciple.id), patch);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `disciples/${disciple.id}`);
+    }
+  };
+
+  const handleToggleDiscipleUrgentShare = async (
+    disciple: DiscipleRecord,
+    payload: {
+      urgentShare: boolean;
+      urgentStatus: DiscipleUrgentStatus;
+      urgentNote: string;
+    }
+  ) => {
+    if (!effectiveCurrentUser) return;
+    const now = new Date().toISOString();
+    const actorName = effectiveCurrentUser.fullName.slice(0, 100);
+    const patch: Record<string, unknown> =
+      payload.urgentShare && payload.urgentStatus === 'OPEN'
+        ? {
+            urgentShare: true,
+            urgentStatus: 'OPEN',
+            urgentNote: payload.urgentNote.trim().slice(0, 400),
+            urgentRequestedAt: now,
+            urgentRequestedBy: actorName,
+            assignedSharerName: deleteField(),
+            assignedBy: deleteField(),
+            assignedAt: deleteField(),
+            coordinatorNote: deleteField(),
+            updatedAt: now,
+            updatedBy: actorName,
+          }
+        : {
+            urgentShare: false,
+            urgentStatus: 'RESOLVED',
+            urgentNote: payload.urgentNote.trim().slice(0, 400),
+            updatedAt: now,
+            updatedBy: actorName,
+          };
+    try {
+      await updateDoc(doc(db, 'disciples', disciple.id), patch);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `disciples/${disciple.id}`);
+    }
+  };
+
+  const handleAssignDiscipleSharer = async (
+    disciple: DiscipleRecord,
+    payload: {
+      urgentStatus: DiscipleUrgentStatus;
+      assignedSharerName: string;
+      coordinatorNote: string;
+    }
+  ) => {
+    if (!effectiveCurrentUser) return;
+    const now = new Date().toISOString();
+    const actorName = effectiveCurrentUser.fullName.slice(0, 100);
+    const patch: Record<string, unknown> = {
+      urgentShare: true,
+      urgentStatus: payload.urgentStatus,
+      assignedSharerName: payload.assignedSharerName.trim().slice(0, 120),
+      assignedBy: actorName,
+      assignedAt: now,
+      coordinatorNote: payload.coordinatorNote.trim().slice(0, 400),
+      updatedAt: now,
+      updatedBy: actorName,
+    };
     try {
       await updateDoc(doc(db, 'disciples', disciple.id), patch);
     } catch (err) {
@@ -6113,6 +6268,8 @@ export default function App() {
         onLogout={handleLogout}
         onLockPin={() => setPinUnlockedUid(null)}
         pendingApprovals={isAdminUser ? pendingApprovalUsers : []}
+        urgentDisciples={urgentHotlineDisciples}
+        onNavigateUrgentDisciples={handleNavigateUrgentDisciples}
         onNavigateAdminRoles={() => {
           setAdminNavTab('ROLES');
           setAdminNavTrigger((n) => n + 1);
@@ -6149,6 +6306,7 @@ export default function App() {
           }}
           currentUser={effectiveCurrentUser}
           pendingApprovalCount={isAdminUser ? pendingApprovalUsers.length : 0}
+          urgentDisciplesCount={urgentHotlineDisciples.length}
           onOpenAuthModal={() => openAuthModalWithMode('LOGIN')}
           onLogout={handleLogout}
           logoConfig={appearanceConfig?.logo}
@@ -6220,6 +6378,61 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setDismissedPendingSignature(pendingApprovalSignature)}
+                      aria-label="Ẩn thông báo tạm thời"
+                      title="Ẩn tạm thời"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          {/* Actionable Real-Time Urgent Disciple Share Hotline Banner for GRU (AREA_LEADER) & TS/NQ (SION_LEADER) */}
+          {isUrgentHotlineLeader &&
+            urgentHotlineDisciples.length > 0 &&
+            dismissedUrgentSignature !== urgentHotlineSignature &&
+            activeTab !== 'DISCIPLES' && (
+              <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 w-full pt-2.5">
+                <div className="rounded-2xl bg-gradient-to-r from-rose-50 via-amber-50 to-rose-50 dark:from-rose-950/60 dark:via-amber-950/45 dark:to-rose-950/60 border border-rose-300 dark:border-rose-700/70 px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                      <Flame className="w-4 h-4 animate-pulse" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                        <span>
+                          Đường dây nóng: {urgentHotlineDisciples.length} MĐ cần chia sẻ gấp
+                        </span>
+                        <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300 truncate">
+                          · {urgentHotlineDisciples[0].nickname} ({urgentHotlineDisciples[0].companyCode} · KV{' '}
+                          {urgentHotlineDisciples[0].areaCode})
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                        Nhờ bởi: {urgentHotlineDisciples[0].urgentRequestedBy || urgentHotlineDisciples[0].ownerName}
+                        {urgentHotlineDisciples[0].urgentNote
+                          ? ` — ${urgentHotlineDisciples[0].urgentNote}`
+                          : ''}
+                        {urgentHotlineDisciples.length > 1
+                          ? ` (+${urgentHotlineDisciples.length - 1} MĐ khác)`
+                          : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                    <button
+                      type="button"
+                      onClick={handleNavigateUrgentDisciples}
+                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1 shadow-xs transition cursor-pointer"
+                    >
+                      <span>Xem &amp; Bố trí ngay</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDismissedUrgentSignature(urgentHotlineSignature)}
                       aria-label="Ẩn thông báo tạm thời"
                       title="Ẩn tạm thời"
                       className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
@@ -6577,12 +6790,16 @@ export default function App() {
               <DisciplesPage
                 currentUser={effectiveCurrentUser}
                 disciples={disciples}
+                members={allMembersRanked}
                 isLoading={disciplesLoading}
                 companies={effectiveCompanies}
                 areas={effectiveAreas}
+                urgentNavTrigger={disciplesUrgentNavTrigger}
                 onCreateDisciple={handleCreateDisciple}
                 onUpdateDiscipleFull={handleUpdateDiscipleFull}
                 onUpdateDiscipleProgressNote={handleUpdateDiscipleProgressNote}
+                onToggleUrgentShare={handleToggleDiscipleUrgentShare}
+                onAssignUrgentSharer={handleAssignDiscipleSharer}
                 onDeleteDisciple={handleDeleteDisciple}
                 onOpenAuthModal={() => openAuthModalWithMode('LOGIN')}
                 onShowNotification={showNotification}
@@ -7008,7 +7225,9 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenMobileDrawer={() => setIsMobileDrawerOpen(true)}
-        pendingApprovalCount={isAdminUser ? pendingApprovalUsers.length : 0}
+        pendingApprovalCount={
+          (isAdminUser ? pendingApprovalUsers.length : 0) + urgentHotlineDisciples.length
+        }
       />
     </div>
   );

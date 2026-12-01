@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Users,
   Plus,
@@ -16,15 +16,20 @@ import {
   PauseCircle,
   Loader2,
   FileDown,
+  Flame,
+  UserCheck,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   UserAccount,
   Area,
   Company,
+  Member,
   DiscipleRecord,
   DiscipleProgressStep,
   DiscipleAgeMode,
   DiscipleAgeRange,
+  DiscipleUrgentStatus,
   DISCIPLE_PROGRESS_STEPS,
   DISCIPLE_AGE_RANGES,
   mapAgeToRange,
@@ -44,9 +49,11 @@ import { exportDisciplesExcel } from '../utils/excelManager';
 interface DisciplesPageProps {
   currentUser: UserAccount | null;
   disciples: DiscipleRecord[];
+  members?: Member[];
   isLoading: boolean;
   companies: Company[];
   areas: Area[];
+  urgentNavTrigger?: number;
   onCreateDisciple: (
     payload: Omit<
       DiscipleRecord,
@@ -75,12 +82,48 @@ interface DisciplesPageProps {
       statusNote: string;
     }
   ) => Promise<void>;
+  onToggleUrgentShare: (
+    disciple: DiscipleRecord,
+    payload: {
+      urgentShare: boolean;
+      urgentStatus: DiscipleUrgentStatus;
+      urgentNote: string;
+    }
+  ) => Promise<void>;
+  onAssignUrgentSharer: (
+    disciple: DiscipleRecord,
+    payload: {
+      urgentStatus: DiscipleUrgentStatus;
+      assignedSharerName: string;
+      coordinatorNote: string;
+    }
+  ) => Promise<void>;
   onDeleteDisciple: (discipleId: string) => Promise<void>;
   onOpenAuthModal: () => void;
   onShowNotification: (msg: string) => void;
 }
 
-type ProgressFilter = 'ALL' | 'ACTIVE' | 'STOPPED' | DiscipleProgressStep;
+type ProgressFilter =
+  | 'ALL'
+  | 'URGENT_OPEN'
+  | 'URGENT_ASSIGNED'
+  | 'ACTIVE'
+  | 'STOPPED'
+  | DiscipleProgressStep;
+
+const URGENT_QUICK_PRESETS = [
+  'MĐ sắp gặp trực tiếp, cần người chia sẻ',
+  'Cần ACE cùng chuyên môn / độ tuổi hỗ trợ',
+  'MĐ đang phân vân, cần hỗ trợ giải đáp',
+];
+
+function isDiscipleUrgentOpen(d: DiscipleRecord): boolean {
+  return Boolean(d.urgentShare && (!d.urgentStatus || d.urgentStatus === 'OPEN'));
+}
+
+function isDiscipleUrgentAssigned(d: DiscipleRecord): boolean {
+  return d.urgentStatus === 'ASSIGNED';
+}
 
 const PROGRESS_ORDER = DISCIPLE_PROGRESS_STEPS.map((s) => s.key);
 
@@ -100,12 +143,16 @@ function formatShortTime(iso?: string): string {
 export const DisciplesPage: React.FC<DisciplesPageProps> = ({
   currentUser,
   disciples,
+  members = [],
   isLoading,
   companies,
   areas,
+  urgentNavTrigger = 0,
   onCreateDisciple,
   onUpdateDiscipleFull,
   onUpdateDiscipleProgressNote,
+  onToggleUrgentShare,
+  onAssignUrgentSharer,
   onDeleteDisciple,
   onOpenAuthModal,
   onShowNotification,
@@ -136,8 +183,36 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
   const [deleteCandidate, setDeleteCandidate] = useState<DiscipleRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Hotline Urgent Share Request Modal
+  const [urgentTarget, setUrgentTarget] = useState<DiscipleRecord | null>(null);
+  const [urgentNoteInput, setUrgentNoteInput] = useState('');
+  const [isUrgentSaving, setIsUrgentSaving] = useState(false);
+
+  // GRU / NQL Assign Sharer Modal
+  const [assignTarget, setAssignTarget] = useState<DiscipleRecord | null>(null);
+  const [assignedSharerInput, setAssignedSharerInput] = useState('');
+  const [coordinatorNoteInput, setCoordinatorNoteInput] = useState('');
+  const [isAssignSaving, setIsAssignSaving] = useState(false);
+
+  // Quick status update spinner per card (Hoàn tất / Tắt gấp)
+  const [busyUrgentId, setBusyUrgentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (urgentNavTrigger > 0) {
+      setProgressFilter('URGENT_OPEN');
+      setSearchQuery('');
+      setCompanyFilter('ALL');
+      setAreaFilter('ALL');
+      setOwnerFilter('ALL');
+    }
+  }, [urgentNavTrigger]);
+
   const isAdmin = isAdminRole(currentUser?.role);
   const isSupervisor = isSupervisorRole(currentUser?.role);
+  const isHotlineCoordinator =
+    currentUser?.role === 'AREA_LEADER' ||
+    currentUser?.role === 'SION_LEADER' ||
+    isAdmin;
 
   const scopeLabel = useMemo(() => {
     if (!currentUser) return '';
@@ -243,11 +318,20 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
       selectableAreas.length > 1);
   const showOwnerDropdown = isSupervisor && selectableOwners.length > 1;
 
-  // Filtered list
+  // Filtered list (Đưa các MĐ đang "Cần chia sẻ gấp" lên đầu để GRU/NQL thấy ngay)
   const filteredDisciples = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return [...disciples]
-      .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+      .sort((a, b) => {
+        const aUrg = isDiscipleUrgentOpen(a) ? 1 : 0;
+        const bUrg = isDiscipleUrgentOpen(b) ? 1 : 0;
+        if (aUrg !== bUrg) return bUrg - aUrg;
+        if (aUrg === 1 && bUrg === 1) {
+          const cmpReq = (b.urgentRequestedAt || '').localeCompare(a.urgentRequestedAt || '');
+          if (cmpReq !== 0) return cmpReq;
+        }
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      })
       .filter((d) => {
         if (
           companyFilter !== 'ALL' &&
@@ -267,10 +351,14 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
           if (!matchesOwner) return false;
         }
 
+        if (progressFilter === 'URGENT_OPEN' && !isDiscipleUrgentOpen(d)) return false;
+        if (progressFilter === 'URGENT_ASSIGNED' && !isDiscipleUrgentAssigned(d)) return false;
         if (progressFilter === 'ACTIVE' && d.isStopped) return false;
         if (progressFilter === 'STOPPED' && !d.isStopped) return false;
         if (
           progressFilter !== 'ALL' &&
+          progressFilter !== 'URGENT_OPEN' &&
+          progressFilter !== 'URGENT_ASSIGNED' &&
           progressFilter !== 'ACTIVE' &&
           progressFilter !== 'STOPPED' &&
           !(d.progress || []).includes(progressFilter)
@@ -284,6 +372,9 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
             d.job,
             d.traits,
             d.statusNote,
+            d.urgentNote,
+            d.assignedSharerName,
+            d.coordinatorNote,
             d.ownerName,
             d.areaCode,
             d.companyCode,
@@ -307,8 +398,41 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
         !d.isStopped &&
         (d.progress?.includes('KT') || d.progress?.includes('WS') || d.progress?.includes('HH'))
     ).length;
-    return { total, active, advanced, stopped };
+    const urgentOpen = disciples.filter(isDiscipleUrgentOpen).length;
+    const urgentAssigned = disciples.filter(isDiscipleUrgentAssigned).length;
+    return { total, active, advanced, stopped, urgentOpen, urgentAssigned };
   }, [disciples]);
+
+  // Danh sách gợi ý ACE chia sẻ trong cùng Sion (ưu tiên cùng Khu vực lên trước)
+  const sharerCandidateOptions = useMemo(() => {
+    if (!assignTarget) return [];
+    const targetComp = normalizeOrgCode(assignTarget.companyCode);
+    const targetArea = normalizeOrgCode(assignTarget.areaCode);
+    const seenNames = new Set<string>();
+    return members
+      .filter((m) => m.active !== false && normalizeOrgCode(m.companyCode) === targetComp)
+      .sort((a, b) => {
+        const aSameArea = normalizeOrgCode(a.areaCode) === targetArea ? 0 : 1;
+        const bSameArea = normalizeOrgCode(b.areaCode) === targetArea ? 0 : 1;
+        if (aSameArea !== bSameArea) return aSameArea - bSameArea;
+        return (a.fullName || '').localeCompare(b.fullName || '', 'vi');
+      })
+      .filter((m) => {
+        const nameKey = (m.fullName || '').trim().toLowerCase();
+        if (!nameKey || seenNames.has(nameKey)) return false;
+        seenNames.add(nameKey);
+        return true;
+      })
+      .map((m) => ({
+        value: m.fullName,
+        label: m.fullName,
+        badge: m.areaCode ? `KV ${m.areaCode}` : m.companyCode,
+        group:
+          normalizeOrgCode(m.areaCode) === targetArea
+            ? `Cùng KV ${assignTarget.areaCode}`
+            : `Cùng ${assignTarget.companyCode}`,
+      }));
+  }, [assignTarget, members]);
 
   const openCreateModal = () => {
     setEditingTarget(null);
@@ -427,6 +551,90 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
       onShowNotification(`Không thể xóa: ${err?.message || 'Thiếu quyền hoặc mất kết nối'}`);
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const openUrgentRequestModal = (d: DiscipleRecord) => {
+    setUrgentTarget(d);
+    setUrgentNoteInput(d.urgentNote || '');
+  };
+
+  const handleSubmitUrgentRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!urgentTarget) return;
+    setIsUrgentSaving(true);
+    try {
+      await onToggleUrgentShare(urgentTarget, {
+        urgentShare: true,
+        urgentStatus: 'OPEN',
+        urgentNote: urgentNoteInput.trim().slice(0, 400),
+      });
+      onShowNotification(
+        `Đã gửi đường dây nóng "Cần chia sẻ gấp" cho "${urgentTarget.nickname}" tới GRU & NQL ${urgentTarget.companyCode}!`
+      );
+      setUrgentTarget(null);
+      setUrgentNoteInput('');
+    } catch (err: any) {
+      onShowNotification(`Không thể gửi yêu cầu: ${err?.message || 'Thiếu quyền hoặc mất kết nối'}`);
+    } finally {
+      setIsUrgentSaving(false);
+    }
+  };
+
+  const handleResolveOrCancelUrgent = async (
+    d: DiscipleRecord,
+    action: 'CANCEL' | 'RESOLVE'
+  ) => {
+    setBusyUrgentId(d.id);
+    try {
+      await onToggleUrgentShare(d, {
+        urgentShare: false,
+        urgentStatus: 'RESOLVED',
+        urgentNote: d.urgentNote || '',
+      });
+      onShowNotification(
+        action === 'RESOLVE'
+          ? `Đã đánh dấu hoàn tất bố trí chia sẻ cho "${d.nickname}".`
+          : `Đã tắt cảnh báo Cần chia sẻ gấp cho "${d.nickname}".`
+      );
+    } catch (err: any) {
+      onShowNotification(`Không thể cập nhật: ${err?.message || 'Thiếu quyền hoặc mất kết nối'}`);
+    } finally {
+      setBusyUrgentId(null);
+    }
+  };
+
+  const openAssignSharerModal = (d: DiscipleRecord) => {
+    setAssignTarget(d);
+    setAssignedSharerInput(d.assignedSharerName || '');
+    setCoordinatorNoteInput(d.coordinatorNote || '');
+  };
+
+  const handleSubmitAssignSharer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignTarget) return;
+    const cleanSharer = assignedSharerInput.trim().slice(0, 120);
+    if (!cleanSharer) {
+      onShowNotification('Vui lòng chọn hoặc nhập tên người chia sẻ được bố trí.');
+      return;
+    }
+    setIsAssignSaving(true);
+    try {
+      await onAssignUrgentSharer(assignTarget, {
+        urgentStatus: 'ASSIGNED',
+        assignedSharerName: cleanSharer,
+        coordinatorNote: coordinatorNoteInput.trim().slice(0, 400),
+      });
+      onShowNotification(
+        `Đã bố trí "${cleanSharer}" chia sẻ cho "${assignTarget.nickname}"!`
+      );
+      setAssignTarget(null);
+      setAssignedSharerInput('');
+      setCoordinatorNoteInput('');
+    } catch (err: any) {
+      onShowNotification(`Không thể bố trí: ${err?.message || 'Thiếu quyền hoặc mất kết nối'}`);
+    } finally {
+      setIsAssignSaving(false);
     }
   };
 
@@ -579,6 +787,16 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
               onChange={(val) => setProgressFilter(val as ProgressFilter)}
               options={[
                 { value: 'ALL', label: `Tiến độ: Tất cả`, badge: String(stats.total) },
+                {
+                  value: 'URGENT_OPEN',
+                  label: `Cần chia sẻ gấp`,
+                  badge: String(stats.urgentOpen),
+                },
+                {
+                  value: 'URGENT_ASSIGNED',
+                  label: `Đã bố trí chia sẻ`,
+                  badge: String(stats.urgentAssigned),
+                },
                 { value: 'ACTIVE', label: `Đang đồng hành`, badge: String(stats.active) },
                 { value: 'STOPPED', label: `Đã Dừng`, badge: String(stats.stopped) },
                 ...DISCIPLE_PROGRESS_STEPS.map((st) => ({
@@ -590,6 +808,57 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
             />
           </div>
         </div>
+
+        {(stats.urgentOpen > 0 ||
+          stats.urgentAssigned > 0 ||
+          progressFilter === 'URGENT_OPEN' ||
+          progressFilter === 'URGENT_ASSIGNED') && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={() => setProgressFilter('ALL')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                progressFilter === 'ALL'
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              Tất cả ({stats.total})
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setProgressFilter((prev) => (prev === 'URGENT_OPEN' ? 'ALL' : 'URGENT_OPEN'))
+              }
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer ${
+                progressFilter === 'URGENT_OPEN'
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                  : stats.urgentOpen > 0
+                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5 shrink-0" />
+              <span>Cần chia sẻ gấp ({stats.urgentOpen})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setProgressFilter((prev) =>
+                  prev === 'URGENT_ASSIGNED' ? 'ALL' : 'URGENT_ASSIGNED'
+                )
+              }
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer ${
+                progressFilter === 'URGENT_ASSIGNED'
+                  ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                  : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/70 hover:bg-sky-100'
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>Đã bố trí ({stats.urgentAssigned})</span>
+            </button>
+          </div>
+        )}
 
         {(showCompanyDropdown || showAreaDropdown || showOwnerDropdown) && (() => {
           const discipleDropdownLabels = getRoleScopedDropdownLabels(currentUser, {
@@ -709,6 +978,15 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
             const isOwner = d.ownerUid === currentUser.id;
             const canFullEdit = isOwner || isAdmin;
             const canQuickNote = canFullEdit || isSupervisor;
+            const isUrgentOpen = isDiscipleUrgentOpen(d);
+            const isUrgentAssigned = isDiscipleUrgentAssigned(d);
+            const canRequestUrgent =
+              isOwner ||
+              currentUser.role === 'UNI_LEADER' ||
+              currentUser.role === 'AREA_LEADER' ||
+              currentUser.role === 'SION_LEADER' ||
+              isAdmin;
+            const canAssignHere = isHotlineCoordinator;
             const ageText =
               d.ageMode === 'EXACT' && d.exactAge
                 ? `${d.exactAge} tuổi`
@@ -719,12 +997,71 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
               <article
                 key={d.id}
                 className={`bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border transition flex flex-col justify-between gap-2.5 ${
-                  d.isStopped
+                  isUrgentOpen
+                    ? 'border-rose-400 dark:border-rose-600/80 ring-1 ring-rose-300/60 dark:ring-rose-700/40 bg-rose-50/20 dark:bg-rose-950/15'
+                    : isUrgentAssigned
+                    ? 'border-sky-300 dark:border-sky-800/80'
+                    : d.isStopped
                     ? 'border-rose-200/80 dark:border-rose-900/60 bg-rose-50/20 dark:bg-rose-950/10'
                     : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
                 <div className="space-y-2">
+                  {/* Urgent Hotline or Assigned Banner */}
+                  {isUrgentOpen && (
+                    <div className="p-2 rounded-xl bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/60 dark:to-amber-950/40 border border-rose-200 dark:border-rose-800/70 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black text-rose-700 dark:text-rose-300">
+                          <Flame className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+                          <span>CẦN CHIA SẺ GẤP</span>
+                        </span>
+                        {d.urgentRequestedAt && (
+                          <span className="text-[10px] font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                            {formatShortTime(d.urgentRequestedAt)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
+                        <span className="font-semibold text-rose-800 dark:text-rose-200">
+                          Nhờ bởi {d.urgentRequestedBy || d.ownerName}:
+                        </span>{' '}
+                        {d.urgentNote ? (
+                          <span>{d.urgentNote}</span>
+                        ) : (
+                          <span className="italic text-slate-500 dark:text-slate-400">
+                            Cần GRU / NQL xem tiến độ &amp; bố trí người chia sẻ
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {isUrgentAssigned && (
+                    <div className="p-2 rounded-xl bg-sky-50/90 dark:bg-sky-950/45 border border-sky-200 dark:border-sky-800/70 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black text-sky-800 dark:text-sky-200 truncate">
+                          <UserCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span className="truncate">Đã bố trí: {d.assignedSharerName}</span>
+                        </span>
+                        {d.assignedAt && (
+                          <span className="text-[10px] font-mono font-semibold text-sky-700 dark:text-sky-300 shrink-0 tabular-nums">
+                            {formatShortTime(d.assignedAt)}
+                          </span>
+                        )}
+                      </div>
+                      {(d.coordinatorNote || d.assignedBy) && (
+                        <div className="text-[11px] text-sky-900/85 dark:text-sky-100/90 leading-snug">
+                          {d.coordinatorNote && <span>{d.coordinatorNote}</span>}
+                          {d.assignedBy && (
+                            <span className="text-[10px] text-sky-700 dark:text-sky-300 block mt-0.5">
+                              Bố trí bởi: {d.assignedBy}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Card Title & Unboxed Metadata */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -825,28 +1162,92 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                 </div>
 
                 {/* Card Actions */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  {canQuickNote && (
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(d, canFullEdit ? 'FULL' : 'SUPERVISOR_NOTE')}
-                      className="flex-1 py-2 px-3 min-h-[40px] rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      <span>{canFullEdit ? 'Cập nhật MĐ' : 'Sửa tiến độ / ghi chú'}</span>
-                    </button>
+                <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  {/* Hotline Action Row */}
+                  {(canRequestUrgent || canAssignHere) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!isUrgentOpen && !isUrgentAssigned && canRequestUrgent && !d.isStopped && (
+                        <button
+                          type="button"
+                          onClick={() => openUrgentRequestModal(d)}
+                          className="flex-1 py-1.5 px-2.5 min-h-[36px] rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Flame className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span>Cần chia sẻ gấp</span>
+                        </button>
+                      )}
+
+                      {isUrgentOpen && canAssignHere && (
+                        <button
+                          type="button"
+                          onClick={() => openAssignSharerModal(d)}
+                          className="flex-1 py-1.5 px-3 min-h-[38px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>Bố trí chia sẻ</span>
+                        </button>
+                      )}
+
+                      {isUrgentOpen && canRequestUrgent && (
+                        <button
+                          type="button"
+                          disabled={busyUrgentId === d.id}
+                          onClick={() => handleResolveOrCancelUrgent(d, 'CANCEL')}
+                          className="py-1.5 px-2.5 min-h-[36px] rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                        >
+                          {busyUrgentId === d.id ? '...' : 'Tắt gấp'}
+                        </button>
+                      )}
+
+                      {isUrgentAssigned && canAssignHere && (
+                        <button
+                          type="button"
+                          onClick={() => openAssignSharerModal(d)}
+                          className="flex-1 py-1.5 px-2.5 min-h-[36px] rounded-xl bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>Đổi người</span>
+                        </button>
+                      )}
+
+                      {isUrgentAssigned && (canRequestUrgent || canAssignHere) && (
+                        <button
+                          type="button"
+                          disabled={busyUrgentId === d.id}
+                          onClick={() => handleResolveOrCancelUrgent(d, 'RESOLVE')}
+                          className="flex-1 py-1.5 px-2.5 min-h-[36px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{busyUrgentId === d.id ? 'Đang lưu...' : 'Hoàn tất'}</span>
+                        </button>
+                      )}
+                    </div>
                   )}
 
-                  {canFullEdit && (
-                    <button
-                      type="button"
-                      onClick={() => setDeleteCandidate(d)}
-                      aria-label={`Xóa ${d.nickname}`}
-                      className="p-2 min-w-[40px] min-h-[40px] rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 transition flex items-center justify-center cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  {/* Standard Edit / Delete Row */}
+                  <div className="flex items-center justify-between gap-2">
+                    {canQuickNote && (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(d, canFullEdit ? 'FULL' : 'SUPERVISOR_NOTE')}
+                        className="flex-1 py-2 px-3 min-h-[38px] rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>{canFullEdit ? 'Cập nhật MĐ' : 'Sửa tiến độ / ghi chú'}</span>
+                      </button>
+                    )}
+
+                    {canFullEdit && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteCandidate(d)}
+                        aria-label={`Xóa ${d.nickname}`}
+                        className="p-2 min-w-[38px] min-h-[38px] rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 transition flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -1085,6 +1486,254 @@ export const DisciplesPage: React.FC<DisciplesPageProps> = ({
                     <>
                       <Sparkles className="w-4 h-4" />
                       <span>Lưu thông tin</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Gửi cảnh báo "Cần chia sẻ gấp" */}
+      {urgentTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-xs p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-150">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-50/80 to-amber-50/70 dark:from-rose-950/40 dark:to-amber-950/30">
+              <div className="min-w-0">
+                <h2 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span className="truncate">Cần chia sẻ gấp: {urgentTarget.nickname}</span>
+                </h2>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                  Sẽ gửi cảnh báo ngay tới GRU &amp; NQL của {urgentTarget.companyCode} / KV{' '}
+                  {urgentTarget.areaCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUrgentTarget(null)}
+                className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitUrgentRequest} className="p-5 space-y-3.5">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  Chọn nhanh nhu cầu (tùy chọn):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {URGENT_QUICK_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setUrgentNoteInput(preset)}
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition cursor-pointer text-left ${
+                        urgentNoteInput === preset
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-rose-300'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Ghi chú gửi GRU / NQL (khung giờ hẹn, yêu cầu người chia sẻ...)
+                </label>
+                <textarea
+                  value={urgentNoteInput}
+                  onChange={(e) => setUrgentNoteInput(e.target.value)}
+                  maxLength={400}
+                  rows={3}
+                  placeholder="VD: Chiều nay 15h bạn rảnh ở Q7, cần người có chuyên môn KT chia sẻ..."
+                  className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setUrgentTarget(null)}
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUrgentSaving}
+                  className="flex-1 sm:flex-none px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {isUrgentSaving ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Đang gửi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Flame className="w-4 h-4" />
+                      <span>Gửi cảnh báo gấp</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Bố trí người chia sẻ (GRU / TS, NQ) */}
+      {assignTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-xs p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 duration-150">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-sky-600 shrink-0" />
+                  <span className="truncate">Bố trí chia sẻ: {assignTarget.nickname}</span>
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {assignTarget.companyCode} · KV {assignTarget.areaCode} · Phụ trách:{' '}
+                  {assignTarget.ownerName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssignTarget(null)}
+                className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitAssignSharer} className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* Context Card: Tiến độ, Đặc điểm & Ghi chú của ACE */}
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-bold text-slate-700 dark:text-slate-200">
+                    {assignTarget.ageMode === 'EXACT' && assignTarget.exactAge
+                      ? `${assignTarget.exactAge} tuổi`
+                      : `Nhóm ${assignTarget.ageRange}`}
+                  </span>
+                  {assignTarget.job && (
+                    <span className="text-slate-600 dark:text-slate-300">
+                      · {assignTarget.job}
+                    </span>
+                  )}
+                  <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                    · Tiến độ: {(assignTarget.progress || []).join(', ') || 'Chưa rõ'}
+                  </span>
+                </div>
+                {assignTarget.traits && (
+                  <div className="text-slate-600 dark:text-slate-300">
+                    <strong className="text-slate-800 dark:text-slate-100">Đặc điểm:</strong>{' '}
+                    {assignTarget.traits}
+                  </div>
+                )}
+                {assignTarget.statusNote && (
+                  <div className="text-slate-600 dark:text-slate-300">
+                    <strong className="text-slate-800 dark:text-slate-100">Ghi chú MĐ:</strong>{' '}
+                    {assignTarget.statusNote}
+                  </div>
+                )}
+                {assignTarget.urgentNote && (
+                  <div className="text-rose-700 dark:text-rose-300 font-semibold">
+                    <strong>Yêu cầu gấp:</strong> {assignTarget.urgentNote}
+                  </div>
+                )}
+              </div>
+
+              {sharerCandidateOptions.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Chọn nhanh thành viên trong {assignTarget.companyCode}
+                  </label>
+                  <CustomSelect
+                    size="sm"
+                    searchable
+                    ariaLabel="Chọn thành viên chia sẻ"
+                    value={
+                      sharerCandidateOptions.some((o) => o.value === assignedSharerInput)
+                        ? assignedSharerInput
+                        : ''
+                    }
+                    onChange={(val) => {
+                      if (val) setAssignedSharerInput(val);
+                    }}
+                    options={[
+                      { value: '', label: '-- Chọn nhanh ACE chia sẻ --' },
+                      ...sharerCandidateOptions,
+                    ]}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Tên người được bố trí chia sẻ <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={assignedSharerInput}
+                  onChange={(e) => setAssignedSharerInput(e.target.value)}
+                  maxLength={120}
+                  required
+                  placeholder="Nhập hoặc chọn tên ACE sẽ đi chia sẻ..."
+                  className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Lời nhắn bố trí của GRU / NQL (thời gian, hướng chia sẻ...)
+                </label>
+                <textarea
+                  value={coordinatorNoteInput}
+                  onChange={(e) => setCoordinatorNoteInput(e.target.value)}
+                  maxLength={400}
+                  rows={2}
+                  placeholder="VD: Chốt 19h tối nay, anh Nam sẽ hỗ trợ chia sẻ phần ĐT..."
+                  className="w-full px-3.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setAssignTarget(null)}
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isAssignSaving}
+                  className="flex-1 sm:flex-none px-5 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {isAssignSaving ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Đang lưu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserCheck className="w-4 h-4" />
+                      <span>Xác nhận bố trí</span>
                     </>
                   )}
                 </button>

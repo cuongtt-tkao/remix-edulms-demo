@@ -28,8 +28,15 @@ import {
   BellRing,
   Landmark,
   School,
+  Flame,
 } from 'lucide-react';
-import { UserAccount, ROLE_DISPLAY_META, canAccessAdminPanel, AppLogoConfig } from '../types/edulms';
+import {
+  UserAccount,
+  ROLE_DISPLAY_META,
+  canAccessAdminPanel,
+  AppLogoConfig,
+  DiscipleRecord,
+} from '../types/edulms';
 import { AppLogoMark } from './AppLogoMark';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
@@ -64,6 +71,8 @@ interface TopHeaderProps {
   onLogout: () => void;
   onLockPin?: () => void;
   pendingApprovals?: UserAccount[];
+  urgentDisciples?: DiscipleRecord[];
+  onNavigateUrgentDisciples?: () => void;
   onNavigateAdminRoles?: () => void;
   onNavigateAdmin?: () => void;
   isDarkMode: boolean;
@@ -87,6 +96,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onLogout,
   onLockPin,
   pendingApprovals = [],
+  urgentDisciples = [],
+  onNavigateUrgentDisciples,
   onNavigateAdminRoles,
   onNavigateAdmin,
   isDarkMode,
@@ -108,6 +119,16 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         (b.createdAt || '').localeCompare(a.createdAt || '')
       ),
     [pendingApprovals]
+  );
+
+  const sortedUrgentDisciples = React.useMemo(
+    () =>
+      [...urgentDisciples].sort((a, b) =>
+        (b.urgentRequestedAt || b.updatedAt || '').localeCompare(
+          a.urgentRequestedAt || a.updatedAt || ''
+        )
+      ),
+    [urgentDisciples]
   );
 
   const handleEnableBrowserNotif = async () => {
@@ -145,6 +166,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   const isAdminViewer =
     currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
+  const isHotlineViewer =
+    currentUser?.role === 'AREA_LEADER' || currentUser?.role === 'SION_LEADER';
+  const showBell = isAdminViewer || isHotlineViewer;
+  const bellCount = isAdminViewer
+    ? pendingApprovals.length
+    : isHotlineViewer
+    ? sortedUrgentDisciples.length
+    : 0;
   const canAccessAdmin = canAccessAdminPanel(currentUser?.role);
 
   const handleRefreshClick = () => {
@@ -228,7 +257,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </button>
 
-        {isAdminViewer && (
+        {showBell && (
           <div className="relative" ref={bellWrapperRef}>
             <button
               type="button"
@@ -236,95 +265,178 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 setIsAccountMenuOpen(false);
                 setIsBellOpen((v) => !v);
               }}
-              aria-label="Thông báo phê duyệt đăng ký mới"
+              aria-label={
+                isAdminViewer
+                  ? 'Thông báo phê duyệt đăng ký mới'
+                  : 'Thông báo MĐ cần chia sẻ gấp'
+              }
               title={
-                pendingApprovals.length > 0
-                  ? `${pendingApprovals.length} đăng ký mới đang chờ phê duyệt`
-                  : 'Thông báo phê duyệt đăng ký'
+                isAdminViewer
+                  ? bellCount > 0
+                    ? `${bellCount} đăng ký mới đang chờ phê duyệt`
+                    : 'Thông báo phê duyệt đăng ký'
+                  : bellCount > 0
+                  ? `${bellCount} MĐ cần chia sẻ gấp`
+                  : 'Đường dây nóng MĐ cần chia sẻ'
               }
               className={`relative p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border transition cursor-pointer ${
-                pendingApprovals.length > 0
+                bellCount > 0
                   ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 hover:bg-rose-100'
                   : 'bg-slate-100 dark:bg-slate-800 border-transparent text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
-              <Bell className={`w-4 h-4 ${pendingApprovals.length > 0 ? 'animate-pulse' : ''}`} />
-              {pendingApprovals.length > 0 && (
+              <Bell className={`w-4 h-4 ${bellCount > 0 ? 'animate-pulse' : ''}`} />
+              {bellCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-slate-900 tabular-nums">
-                  {pendingApprovals.length > 99 ? '99+' : pendingApprovals.length}
+                  {bellCount > 99 ? '99+' : bellCount}
                 </span>
               )}
             </button>
 
             {isBellOpen && (
               <div className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-full sm:mt-2 w-[min(92vw,340px)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-3 z-50 space-y-2.5 animate-in fade-in slide-in-from-top-1">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-1.5 text-xs font-black text-slate-900 dark:text-white">
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Đăng ký chờ duyệt ({pendingApprovals.length})</span>
-                  </div>
-                  {onNavigateAdminRoles && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsBellOpen(false);
-                        onNavigateAdminRoles();
-                      }}
-                      className="text-[11px] font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-                    >
-                      Mở trang duyệt →
-                    </button>
-                  )}
-                </div>
-
-                {sortedPendingApprovals.length === 0 ? (
-                  <div className="py-5 text-center space-y-1">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
-                    <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Không có yêu cầu chờ duyệt
+                {isAdminViewer ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-slate-900 dark:text-white">
+                        <Clock className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Đăng ký chờ duyệt ({pendingApprovals.length})</span>
+                      </div>
+                      {onNavigateAdminRoles && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsBellOpen(false);
+                            onNavigateAdminRoles();
+                          }}
+                          className="text-[11px] font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          Mở trang duyệt →
+                        </button>
+                      )}
                     </div>
-                    <p className="text-[11px] text-slate-400">
-                      Hệ thống sẽ báo ngay khi có thành viên mới đăng ký.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
-                    {sortedPendingApprovals.slice(0, 8).map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => {
-                          setIsBellOpen(false);
-                          onNavigateAdminRoles?.();
-                        }}
-                        className="w-full text-left p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/80 dark:hover:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/50 transition cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                            {u.fullName}
-                          </span>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-200 shrink-0">
-                            {u.companyCode} · KV {u.areaCode}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          {u.email}
-                          {u.unitCode ? ` · ${u.unitCode}` : ''}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
 
-                {browserNotifPermission === 'default' && (
-                  <button
-                    type="button"
-                    onClick={handleEnableBrowserNotif}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 text-[11px] font-bold transition cursor-pointer"
-                  >
-                    <BellRing className="w-3.5 h-3.5" />
-                    <span>Bật thông báo trình duyệt khi có ĐK mới</span>
-                  </button>
+                    {sortedPendingApprovals.length === 0 ? (
+                      <div className="py-5 text-center space-y-1">
+                        <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
+                        <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                          Không có yêu cầu chờ duyệt
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Hệ thống sẽ báo ngay khi có thành viên mới đăng ký.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                        {sortedPendingApprovals.slice(0, 8).map((u) => (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => {
+                              setIsBellOpen(false);
+                              onNavigateAdminRoles?.();
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/80 dark:hover:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/50 transition cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                {u.fullName}
+                              </span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-200 shrink-0">
+                                {u.companyCode} · KV {u.areaCode}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {u.email}
+                              {u.unitCode ? ` · ${u.unitCode}` : ''}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {browserNotifPermission === 'default' && (
+                      <button
+                        type="button"
+                        onClick={handleEnableBrowserNotif}
+                        className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 text-[11px] font-bold transition cursor-pointer"
+                      >
+                        <BellRing className="w-3.5 h-3.5" />
+                        <span>Bật thông báo trình duyệt khi có ĐK mới</span>
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-slate-900 dark:text-white">
+                        <Flame className="w-3.5 h-3.5 text-rose-500" />
+                        <span>Cần chia sẻ gấp ({sortedUrgentDisciples.length})</span>
+                      </div>
+                      {onNavigateUrgentDisciples && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsBellOpen(false);
+                            onNavigateUrgentDisciples();
+                          }}
+                          className="text-[11px] font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          Mở trang MĐ →
+                        </button>
+                      )}
+                    </div>
+
+                    {sortedUrgentDisciples.length === 0 ? (
+                      <div className="py-5 text-center space-y-1">
+                        <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
+                        <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                          Không có MĐ cần chia sẻ gấp
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Đường dây nóng sẽ báo ngay khi thành viên trong Sion bấm Cần chia sẻ gấp.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                        {sortedUrgentDisciples.slice(0, 8).map((d) => (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => {
+                              setIsBellOpen(false);
+                              onNavigateUrgentDisciples?.();
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl bg-rose-50/75 dark:bg-rose-950/35 hover:bg-rose-100/80 dark:hover:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800/50 transition cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                {d.nickname}
+                              </span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-200/80 dark:bg-rose-900 text-rose-900 dark:text-rose-200 shrink-0">
+                                {d.companyCode} · KV {d.areaCode}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                              Nhờ bởi: {d.urgentRequestedBy || d.ownerName}
+                              {d.urgentNote ? ` · ${d.urgentNote}` : ''}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {browserNotifPermission === 'default' && (
+                      <button
+                        type="button"
+                        onClick={handleEnableBrowserNotif}
+                        className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 text-[11px] font-bold transition cursor-pointer"
+                      >
+                        <BellRing className="w-3.5 h-3.5" />
+                        <span>Bật thông báo trình duyệt khi có MĐ cần gấp</span>
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -515,6 +627,7 @@ interface SideNavigationProps {
   setActiveTab: (tab: AppTab) => void;
   currentUser: UserAccount | null;
   pendingApprovalCount?: number;
+  urgentDisciplesCount?: number;
   onOpenAuthModal: () => void;
   onLogout: () => void;
   logoConfig?: AppLogoConfig | null;
@@ -577,6 +690,7 @@ export const SideNavigation: React.FC<SideNavigationProps> = ({
   setActiveTab,
   currentUser,
   pendingApprovalCount = 0,
+  urgentDisciplesCount = 0,
   onOpenAuthModal,
   onLogout,
   logoConfig,
@@ -612,6 +726,7 @@ export const SideNavigation: React.FC<SideNavigationProps> = ({
           icon: Users,
           accent: 'text-teal-400',
           visible: true,
+          badgeCount: urgentDisciplesCount > 0 ? urgentDisciplesCount : undefined,
         },
         {
           id: 'REPORT_OVERVIEW',
