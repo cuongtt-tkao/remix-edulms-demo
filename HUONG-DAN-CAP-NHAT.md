@@ -1,3 +1,6 @@
+> ⚠️ **CẢNH BÁO TÀI LIỆU CŨ (ĐÃ LỖI THỜI):** Tài liệu này được viết từ giai đoạn đầu khi mới chuyển sang Firestore và **không còn phản ánh đúng** hệ thống phân quyền 7 cấp, luồng phê duyệt tài khoản, LMS/CMS cũng như cấu trúc `firestore.rules` hiện tại.
+> Vui lòng xem tài liệu mới nhất tại **[`PROJECT_STATUS.md`](./PROJECT_STATUS.md)**.
+
 # EduLMS – Nối Firestore (bản cập nhật)
 
 ## 1. Chép đè file vào dự án

@@ -18,5 +18,8 @@ View your app in AI Studio: https://ai.studio/apps/2c60fea7-29ec-495d-9e10-8a457
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
-# edulms-vinhdanh
-# edulms-vinhdanh
+## Tài liệu dự án
+
+- Xem toàn bộ trạng thái phát triển, danh sách tính năng, thay đổi mới nhất và lỗi tồn đọng tại [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
+- Xem quy chuẩn thiết kế giao diện mobile/desktop tại [`DESIGN_RULES.md`](./DESIGN_RULES.md).
+
